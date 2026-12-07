@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export default function AlertBanner({
   variant,
   icon,
@@ -6,7 +8,7 @@ export default function AlertBanner({
 }: {
   variant: "red" | "amber" | "blue" | "green";
   icon: string;
-  title: string;
+  title: ReactNode;
   body: string;
 }) {
   const classes = {

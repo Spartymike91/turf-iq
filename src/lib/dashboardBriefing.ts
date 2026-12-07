@@ -15,6 +15,7 @@ export interface TaskToday {
 }
 
 export interface EquipmentIssue {
+  equipmentId: string;
   equipmentName: string;
   task: string;
   status: "OVERDUE" | "DUE SOON";
@@ -96,6 +97,7 @@ export async function fetchDashboardData(
       const due = getDueStatus(item, eq, maintenanceLogs ?? []);
       if (due.status !== "OK") {
         equipmentIssues.push({
+          equipmentId: eq.id,
           equipmentName: eq.name,
           task: item.task,
           status: due.status,

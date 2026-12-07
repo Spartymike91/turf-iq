@@ -145,6 +145,13 @@ export default function EquipmentPage() {
 
       await loadFleetData(context.courseId);
       setChecking(false);
+
+      // Arriving from a dashboard link (/equipment?equipment=<id>): open that machine.
+      const linkedId = new URLSearchParams(window.location.search).get("equipment");
+      if (linkedId) {
+        setSelectedId(linkedId);
+        setTimeout(() => document.getElementById("equipment-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+      }
     }
     load();
   }, []);
@@ -725,7 +732,7 @@ export default function EquipmentPage() {
       </div>
 
       {selectedEquipment && (
-        <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
+        <div id="equipment-detail" className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0 scroll-mt-4">
           <div className="bg-green-dark p-5 flex items-center justify-between flex-wrap gap-3">
             <div>
               <div className="font-serif text-xl text-white mb-1">{selectedEquipment.name}</div>
