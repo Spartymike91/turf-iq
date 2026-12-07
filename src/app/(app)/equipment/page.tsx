@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import AlertBanner from "@/components/ui/AlertBanner";
 import { getDueStatus, getReplacementStatus } from "@/lib/equipmentModels";
+import { localDateStr } from "@/lib/localDate";
 
 interface Equipment {
   id: string;
@@ -347,7 +348,7 @@ export default function EquipmentPage() {
       .insert({
         equipment_id: selectedEquipment.id,
         task: addLogForm.task,
-        performed_at: addLogForm.performed_at || new Date().toISOString().slice(0, 10),
+        performed_at: addLogForm.performed_at || localDateStr(),
         hours_at_service: addLogForm.hours_at_service ? parseFloat(addLogForm.hours_at_service) : null,
         cost: addLogForm.cost ? parseFloat(addLogForm.cost) : null,
         notes: addLogForm.notes || null,
@@ -362,6 +363,21 @@ export default function EquipmentPage() {
       setShowAddLog(false);
     }
     setSaving(false);
+  }
+
+  // Opens the Log Service form already filled in for this task, so finishing
+  // overdue work is one click on Save. The task name has to match the
+  // schedule exactly for the overdue status to clear.
+  function startMarkDone(item: { task: string }) {
+    if (!selectedEquipment) return;
+    setAddLogForm({
+      ...emptyLogForm,
+      task: item.task,
+      performed_at: localDateStr(),
+      hours_at_service: String(selectedEquipment.current_hours ?? ""),
+    });
+    setShowAddLog(true);
+    setTimeout(() => document.getElementById("log-service-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   }
 
   async function handleDeleteLog(id: string) {
@@ -855,6 +871,14 @@ export default function EquipmentPage() {
                           </span>
                         </td>
                         <td className="py-2 text-right whitespace-nowrap">
+                          {due.status !== "OK" && (
+                            <button
+                              onClick={() => startMarkDone(item)}
+                              className="px-2 py-0.5 bg-green-mid text-white text-xs font-semibold rounded hover:bg-green-dark mr-2"
+                            >
+                              Mark done
+                            </button>
+                          )}
                           <button onClick={() => startEditItem(item)} className="text-mist text-xs font-semibold hover:text-green-dark mr-2">
                             Edit
                           </button>
@@ -883,7 +907,7 @@ export default function EquipmentPage() {
             </div>
 
             {showAddLog && (
-              <form onSubmit={handleAddLog} className="flex flex-wrap items-end gap-2 mb-3 bg-chalk p-3 rounded-lg">
+              <form id="log-service-form" onSubmit={handleAddLog} className="flex flex-wrap items-end gap-2 mb-3 bg-chalk p-3 rounded-lg">
                 <input
                   required
                   value={addLogForm.task}
