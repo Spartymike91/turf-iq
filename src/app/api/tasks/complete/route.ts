@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveCourseIdServer } from "@/lib/supabase/course-context.server";
 import { canManageAssignment } from "@/lib/taskPermissions";
 import { upsertTaskLaborExpense } from "@/lib/taskLabor";
+import { localToday } from "@/lib/taskNotify";
 
 const MATERIALS_CATEGORY = "Materials & Supplies";
 
@@ -161,5 +162,52 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ assignment: updated, laborExpense, materialsExpense });
+  const maintenanceLog = assignment.maintenance_item_id
+    ? await logEquipmentService(adminClient, courseId, updated)
+    : null;
+
+  return NextResponse.json({ assignment: updated, laborExpense, materialsExpense, maintenanceLog });
+}
+
+// A task made from an equipment schedule item ("Assign" on the Equipment
+// page) records the service when it is finished, so the overdue status clears
+// on its own. Hours are the machine's current meter reading. Never fails the
+// completion: the task is already marked done.
+async function logEquipmentService(
+  adminClient: ReturnType<typeof createAdminClient>,
+  courseId: string,
+  assignment: { id: string; maintenance_item_id: string; assigned_to: string | null }
+) {
+  try {
+    const { data: item } = await adminClient
+      .from("maintenance_schedule_items")
+      .select("task, equipment(id, course_id, current_hours)")
+      .eq("id", assignment.maintenance_item_id)
+      .maybeSingle();
+    const equipment = item?.equipment as unknown as { id: string; course_id: string; current_hours: number } | null;
+    if (!item || !equipment || equipment.course_id !== courseId) return null;
+
+    const { data: employee } = assignment.assigned_to
+      ? await adminClient.from("employees").select("name").eq("id", assignment.assigned_to).maybeSingle()
+      : { data: null };
+
+    const { data, error } = await adminClient
+      .from("maintenance_log")
+      .insert({
+        equipment_id: equipment.id,
+        task: item.task,
+        performed_at: localToday(),
+        hours_at_service: equipment.current_hours,
+        notes: employee?.name ? `Done by ${employee.name} (assigned task)` : "Done as an assigned task",
+        task_assignment_id: assignment.id,
+      })
+      .select()
+      .single();
+    // 23505: already logged for this task (finished twice) — nothing to do.
+    if (error && error.code !== "23505") console.error("equipment service log error:", error);
+    return data ?? null;
+  } catch (err) {
+    console.error("equipment service log error:", err);
+    return null;
+  }
 }

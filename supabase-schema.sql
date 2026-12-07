@@ -2476,3 +2476,16 @@ CREATE POLICY "Users can view own acceptances"
 DROP POLICY IF EXISTS "Platform admins can view terms_acceptances" ON terms_acceptances;
 CREATE POLICY "Platform admins can view terms_acceptances"
   ON terms_acceptances FOR SELECT USING (public.is_platform_admin());
+
+-- ============================================
+-- EQUIPMENT SERVICE AS ASSIGNABLE TASKS
+-- ============================================
+-- A task created from an equipment schedule item ("Assign" on the Equipment
+-- page) points back at that item. When the assignee finishes the task, the
+-- complete route writes a maintenance_log row for it, so the overdue status
+-- clears without anyone logging it by hand. task_assignment_id on the log is
+-- the link back, and the unique index stops one task logging twice.
+ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS maintenance_item_id UUID REFERENCES maintenance_schedule_items(id) ON DELETE SET NULL;
+ALTER TABLE maintenance_log ADD COLUMN IF NOT EXISTS task_assignment_id UUID REFERENCES task_assignments(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS maintenance_log_one_per_task
+  ON maintenance_log (task_assignment_id) WHERE task_assignment_id IS NOT NULL;

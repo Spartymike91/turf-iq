@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import AlertBanner from "@/components/ui/AlertBanner";
@@ -40,6 +40,18 @@ interface MaintenanceLogRow {
   notes: string | null;
 }
 
+interface EmployeeOption {
+  id: string;
+  name: string;
+}
+
+interface OpenServiceTask {
+  id: string;
+  maintenance_item_id: string;
+  scheduled_date: string;
+  assigned_to: string | null;
+}
+
 interface DraftItem {
   task: string;
   interval_hours: number | null;
@@ -70,6 +82,11 @@ export default function EquipmentPage() {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editItemForm, setEditItemForm] = useState(emptyItemForm);
 
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [openServiceTasks, setOpenServiceTasks] = useState<OpenServiceTask[]>([]);
+  const [assigningItemId, setAssigningItemId] = useState<string | null>(null);
+  const [assignForm, setAssignForm] = useState({ employee_id: "", date: "" });
+
   const [showAddLog, setShowAddLog] = useState(false);
   const [addLogForm, setAddLogForm] = useState(emptyLogForm);
 
@@ -86,14 +103,23 @@ export default function EquipmentPage() {
       .eq("course_id", cId)
       .order("name");
     const ids = (eq ?? []).map((e) => e.id);
-    const [{ data: items }, { data: logRows }] = await Promise.all([
+    const [{ data: items }, { data: logRows }, { data: staff }, { data: serviceTasks }] = await Promise.all([
       ids.length
         ? supabase.from("maintenance_schedule_items").select("*").in("equipment_id", ids)
         : Promise.resolve({ data: [] }),
       ids.length
         ? supabase.from("maintenance_log").select("*").in("equipment_id", ids).order("performed_at", { ascending: false })
         : Promise.resolve({ data: [] }),
+      supabase.from("employees").select("id, name").eq("course_id", cId).eq("is_active", true).order("name"),
+      supabase
+        .from("task_assignments")
+        .select("id, maintenance_item_id, scheduled_date, assigned_to")
+        .eq("course_id", cId)
+        .neq("status", "complete")
+        .not("maintenance_item_id", "is", null),
     ]);
+    setEmployees(staff ?? []);
+    setOpenServiceTasks(serviceTasks ?? []);
     setEquipmentList(eq ?? []);
     setScheduleItems(items ?? []);
     setLogs(logRows ?? []);
@@ -378,6 +404,61 @@ export default function EquipmentPage() {
     });
     setShowAddLog(true);
     setTimeout(() => document.getElementById("log-service-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+  }
+
+  function startAssign(item: ScheduleItem) {
+    setAssigningItemId(item.id);
+    setAssignForm({ employee_id: "", date: localDateStr() });
+    setError(null);
+  }
+
+  // Turns a schedule item into a normal task on the crew board. Finishing that
+  // task logs the service automatically (see /api/tasks/complete).
+  async function handleAssign(item: ScheduleItem) {
+    if (!selectedEquipment || !courseId || !assignForm.employee_id || !assignForm.date) return;
+    setSaving(true);
+    setError(null);
+    const status = getDueStatus(item, selectedEquipment, logs);
+    const machine = [selectedEquipment.make, selectedEquipment.model].filter(Boolean).join(" ");
+    const supabase = createClient();
+    const { data, error: insertError } = await supabase
+      .from("task_assignments")
+      .insert({
+        course_id: courseId,
+        name: `Service: ${selectedEquipment.name} — ${item.task}`,
+        assigned_to: assignForm.employee_id,
+        scheduled_date: assignForm.date,
+        priority: 1,
+        icon: "🔧",
+        maintenance_item_id: item.id,
+        notes: [
+          `${selectedEquipment.name}${machine ? ` (${machine})` : ""}: ${item.task}.`,
+          `Status: ${status.status.toLowerCase()}. Meter: ${selectedEquipment.current_hours} hrs.`,
+          item.notes,
+          "Finishing this task logs the service automatically.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      })
+      .select("id, maintenance_item_id, scheduled_date, assigned_to")
+      .single();
+    if (insertError) {
+      setError(
+        insertError.message.includes("row-level security policy")
+          ? "You don't have permission to assign tasks. Ask an owner, superintendent, or assistant."
+          : insertError.message
+      );
+    } else if (data) {
+      setOpenServiceTasks((prev) => [...prev, data]);
+      setAssigningItemId(null);
+      // Fire-and-forget push to the assignee, same as the scheduler.
+      fetch("/api/tasks/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignment_id: data.id, kind: "assigned" }),
+      }).catch(() => {});
+    }
+    setSaving(false);
   }
 
   async function handleDeleteLog(id: string) {
@@ -807,6 +888,8 @@ export default function EquipmentPage() {
                 <tbody>
                   {selectedItems.map((item) => {
                     const due = getDueStatus(item, selectedEquipment, logs);
+                    const openTask = openServiceTasks.find((t) => t.maintenance_item_id === item.id);
+                    const assignee = openTask ? employees.find((e) => e.id === openTask.assigned_to)?.name : null;
                     return editingItemId === item.id ? (
                       <tr key={item.id} className="border-b border-rule last:border-0">
                         <td className="py-2">
@@ -845,7 +928,8 @@ export default function EquipmentPage() {
                         </td>
                       </tr>
                     ) : (
-                      <tr key={item.id} className="border-b border-rule last:border-0">
+                      <Fragment key={item.id}>
+                      <tr className="border-b border-rule last:border-0">
                         <td className="py-2 font-medium">{item.task}</td>
                         <td className="py-2 text-mist font-mono">
                           {item.interval_hours != null ? `${item.interval_hours}h` : ""}
@@ -871,6 +955,19 @@ export default function EquipmentPage() {
                           </span>
                         </td>
                         <td className="py-2 text-right whitespace-nowrap">
+                          {openTask ? (
+                            <span className="text-xs text-mist mr-2">
+                              Assigned to {assignee ?? "someone"} ·{" "}
+                              {new Date(`${openTask.scheduled_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                            </span>
+                          ) : due.status !== "OK" && assigningItemId !== item.id ? (
+                            <button
+                              onClick={() => startAssign(item)}
+                              className="px-2 py-0.5 border-[1.5px] border-green-mid text-green-mid text-xs font-semibold rounded hover:bg-green-pale mr-2"
+                            >
+                              Assign
+                            </button>
+                          ) : null}
                           {due.status !== "OK" && (
                             <button
                               onClick={() => startMarkDone(item)}
@@ -887,6 +984,47 @@ export default function EquipmentPage() {
                           </button>
                         </td>
                       </tr>
+                      {assigningItemId === item.id && (
+                        <tr className="border-b border-rule bg-chalk">
+                          <td colSpan={5} className="py-2 px-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-ink">Assign &ldquo;{item.task}&rdquo; to</span>
+                              <select
+                                value={assignForm.employee_id}
+                                onChange={(e) => setAssignForm({ ...assignForm, employee_id: e.target.value })}
+                                aria-label="Employee"
+                                className="px-2 py-1 border-[1.5px] border-rule rounded text-xs"
+                              >
+                                <option value="">Choose employee</option>
+                                {employees.map((emp) => (
+                                  <option key={emp.id} value={emp.id}>
+                                    {emp.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-xs text-mist">on</span>
+                              <input
+                                type="date"
+                                value={assignForm.date}
+                                onChange={(e) => setAssignForm({ ...assignForm, date: e.target.value })}
+                                aria-label="Date"
+                                className="px-2 py-1 border-[1.5px] border-rule rounded text-xs"
+                              />
+                              <button
+                                onClick={() => handleAssign(item)}
+                                disabled={saving || !assignForm.employee_id || !assignForm.date}
+                                className="px-3 py-1 bg-green-mid text-white text-xs font-semibold rounded disabled:opacity-50"
+                              >
+                                Assign
+                              </button>
+                              <button onClick={() => setAssigningItemId(null)} className="text-mist text-xs font-semibold">
+                                Cancel
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
