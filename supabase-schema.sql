@@ -2489,3 +2489,15 @@ ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS maintenance_item_id UUID R
 ALTER TABLE maintenance_log ADD COLUMN IF NOT EXISTS task_assignment_id UUID REFERENCES task_assignments(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS maintenance_log_one_per_task
   ON maintenance_log (task_assignment_id) WHERE task_assignment_id IS NOT NULL;
+
+-- ============================================
+-- ASSISTANTS CAN MANAGE THE TASK LIBRARY
+-- ============================================
+-- Assistants could already assign tasks but were rejected when adding a
+-- reusable template. Policy names are kept as they were.
+ALTER POLICY "Owners and supers can insert task templates" ON task_templates
+  WITH CHECK (EXISTS (SELECT 1 FROM course_members WHERE course_id = task_templates.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant')));
+ALTER POLICY "Owners and supers can update task templates" ON task_templates
+  USING (EXISTS (SELECT 1 FROM course_members WHERE course_id = task_templates.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant')));
+ALTER POLICY "Owners and supers can delete task templates" ON task_templates
+  USING (EXISTS (SELECT 1 FROM course_members WHERE course_id = task_templates.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant')));
