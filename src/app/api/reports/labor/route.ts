@@ -168,7 +168,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(lines.join("\n"), {
       headers: {
         "Content-Type": "text/csv",
-        "Content-Disposition": `attachment; filename="turfiq-labor-report-${start}-to-${end}.csv"`,
+        "Content-Disposition": `attachment; filename="turf360-labor-report-${start}-to-${end}.csv"`,
       },
     });
   }

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const NWS_USER_AGENT = "TurfIQ Golf Course Management (https://turfiq.app, support@turfiq.app)";
+const NWS_USER_AGENT = "Turf360 Golf Course Management (https://turfiq.app, support@turfiq.app)";
 
 interface NwsForecastPeriod {
   number: number;

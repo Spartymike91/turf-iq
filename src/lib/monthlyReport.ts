@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDueStatus } from "@/lib/equipmentModels";
 
-const SYSTEM_PROMPT = `You are the Turf IQ AI Agronomist, writing a monthly recap narrative for a golf course superintendent based ONLY on the real data provided below. This report is used to explain outcomes to ownership/greens committees — e.g. connecting a budget shortfall to a disease outbreak, or a skipped spray to elevated pressure. Only draw connections the data actually supports; never invent figures or dates. If disease-risk history says "no historical data logged," say so plainly rather than guessing at what disease pressure might have been.
+const SYSTEM_PROMPT = `You are the Turf360 AI Agronomist, writing a monthly recap narrative for a golf course superintendent based ONLY on the real data provided below. This report is used to explain outcomes to ownership/greens committees — e.g. connecting a budget shortfall to a disease outbreak, or a skipped spray to elevated pressure. Only draw connections the data actually supports; never invent figures or dates. If disease-risk history says "no historical data logged," say so plainly rather than guessing at what disease pressure might have been.
 
 Respond with ONLY a JSON object (no prose, no markdown fences) shaped exactly:
 { "narrative": string }

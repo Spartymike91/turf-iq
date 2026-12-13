@@ -2,7 +2,7 @@
 // handler, no offline caching, not building general PWA infrastructure.
 
 self.addEventListener("push", (event) => {
-  let payload = { title: "Turf IQ", body: "You have a new message.", url: "/chat" };
+  let payload = { title: "Turf360", body: "You have a new message.", url: "/chat" };
   try {
     if (event.data) payload = { ...payload, ...event.data.json() };
   } catch {

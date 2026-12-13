@@ -8,7 +8,7 @@ import { resolveCourseIdServer } from "@/lib/supabase/course-context.server";
 // trivially satisfied here since this only fires when a manager sets or
 // changes the course's address, not per note/pin.
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "TurfIQ/1.0 (https://turfiq.club; contact: mikeconley7@gmail.com)";
+const USER_AGENT = "Turf360/1.0 (https://turfiq.club; contact: mikeconley7@gmail.com)";
 
 async function nominatimSearch(q: string): Promise<{ lat: string; lon: string } | null> {
   const res = await fetch(`${NOMINATIM_URL}?format=json&limit=1&q=${encodeURIComponent(q)}`, {

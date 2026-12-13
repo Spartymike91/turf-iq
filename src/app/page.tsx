@@ -35,7 +35,7 @@ const tiers = [
   {
     name: "Superintendent",
     slug: "superintendent",
-    price: 499,
+    price: 599,
     tagline: "Full agronomy, plus the operations to back it up.",
     features: [
       "Weather Intelligence",
@@ -55,7 +55,7 @@ const tiers = [
   {
     name: "Complete",
     slug: "complete",
-    price: 599,
+    price: 799,
     tagline: "Run the whole maintenance operation, crew included.",
     features: [
       "Weather Intelligence",
@@ -88,7 +88,7 @@ export default function LandingPage() {
 
         <nav className="px-12 py-6 flex items-center justify-between relative z-10">
           <div className="font-serif text-[22px] text-white tracking-wide">
-            Turf<span className="text-green-bright">IQ</span>
+            Turf<span className="text-green-bright">360</span>
           </div>
           <div className="flex gap-3">
             <Link
@@ -294,10 +294,10 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="bg-green-dark border-t border-white/[0.07] px-12 py-6 flex justify-between items-center flex-wrap gap-3">
         <div className="font-serif text-base text-white/50">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </div>
         <div className="flex items-center gap-4 text-[11px] text-white/25 font-mono">
-          <span>© 2026 Turf IQ · Golf course management platform</span>
+          <span>© 2026 Turf360 · Golf course management platform</span>
           <Link href="/terms" className="hover:text-white/50 transition-colors">Terms</Link>
           <Link href="/privacy" className="hover:text-white/50 transition-colors">Privacy</Link>
           <Link href="/how-it-works" className="hover:text-white/50 transition-colors">How It Works</Link>

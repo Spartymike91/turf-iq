@@ -195,7 +195,7 @@ export default function AppHeader({
           href="/dashboard"
           className="font-serif text-[19px] text-white flex items-center py-3 mr-5 whitespace-nowrap"
         >
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </Link>
 
         <nav className="hidden md:flex items-stretch flex-1 overflow-x-auto gap-0 [&::-webkit-scrollbar]:hidden">

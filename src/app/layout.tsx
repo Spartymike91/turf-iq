@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Turf IQ — Golf Course Management Platform",
+  title: "Turf360 — Golf Course Management Platform",
   description:
     "The operating system for golf course superintendents. Weather intelligence, disease prediction, irrigation, fertility, pest control, equipment, budget, and labor — unified in one platform.",
   // Without these, "Add to Home Screen" on iOS just creates a bookmark
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Turf IQ",
+    title: "Turf360",
   },
   icons: {
     apple: "/apple-touch-icon.png",

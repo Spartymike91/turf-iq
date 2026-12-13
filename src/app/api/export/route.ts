@@ -50,7 +50,7 @@ export async function GET() {
     return new NextResponse(new Uint8Array(buildXlsx(sheets)), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="turfiq-export-${slug}-${localToday()}.xlsx"`,
+        "Content-Disposition": `attachment; filename="turf360-export-${slug}-${localToday()}.xlsx"`,
         "Cache-Control": "no-store",
       },
     });

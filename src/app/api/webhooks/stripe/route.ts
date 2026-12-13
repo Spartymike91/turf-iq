@@ -11,7 +11,7 @@ async function syncSubscription(subscription: Stripe.Subscription) {
 
   // Basil API (2025-03-31+): current_period_end moved off Subscription onto
   // each line item, since a subscription can now have items with different
-  // billing cycles. Every Turf IQ subscription has exactly one item.
+  // billing cycles. Every Turf360 subscription has exactly one item.
   const item = subscription.items.data[0];
   const currentPeriodEnd = item?.current_period_end
     ? new Date(item.current_period_end * 1000).toISOString()

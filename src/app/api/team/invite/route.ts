@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
   try {
     await sendEmail({
       to: email,
-      subject: `You're invited to join ${course?.name ?? "your course"} on TurfIQ`,
+      subject: `You're invited to join ${course?.name ?? "your course"} on Turf360`,
       html: inviteEmailHtml({
         courseName: course?.name ?? "your course",
         role,

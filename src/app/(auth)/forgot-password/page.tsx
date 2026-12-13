@@ -38,14 +38,14 @@ export default function ForgotPasswordPage() {
       <div className="bg-white rounded-xl shadow-2xl overflow-hidden">
         <div className="bg-green-dark p-6 text-center">
           <h1 className="font-serif text-2xl text-white">
-            Turf<span className="text-green-bright">IQ</span>
+            Turf<span className="text-green-bright">360</span>
           </h1>
         </div>
         <div className="p-6 text-center flex flex-col gap-3">
           <div className="text-sm text-ink">
             If an account exists for <strong>{email}</strong>, a password reset link is on its way.
           </div>
-          <div className="text-xs text-mist">Check your inbox (and spam folder) for an email from Turf IQ.</div>
+          <div className="text-xs text-mist">Check your inbox (and spam folder) for an email from Turf360.</div>
           <Link
             href="/login"
             className="text-green-mid font-semibold text-sm hover:underline mt-2"
@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
     <div className="bg-white rounded-xl shadow-2xl overflow-hidden">
       <div className="bg-green-dark p-6 text-center">
         <h1 className="font-serif text-2xl text-white">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </h1>
         <p className="text-white/50 text-sm mt-1">Reset your password</p>
       </div>

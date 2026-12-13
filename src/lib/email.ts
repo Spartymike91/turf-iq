@@ -7,7 +7,7 @@
 import { type Role, ROLE_LABEL } from "@/lib/roles";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
-const FROM_ADDRESS = "TurfIQ <noreply@turfiq.club>";
+const FROM_ADDRESS = "Turf360 <noreply@turfiq.club>";
 
 export async function sendEmail({
   to,
@@ -49,11 +49,11 @@ export function inviteEmailHtml({
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto;">
       <div style="background: #1a3a2a; padding: 24px; border-radius: 10px 10px 0 0;">
-        <div style="color: #ffffff; font-size: 20px; font-weight: 600;">Turf<span style="color: #52b788;">IQ</span></div>
+        <div style="color: #ffffff; font-size: 20px; font-weight: 600;">Turf<span style="color: #52b788;">360</span></div>
       </div>
       <div style="background: #ffffff; border: 1px solid #e5e7eb; border-top: none; padding: 32px 24px; border-radius: 0 0 10px 10px;">
         <p style="font-size: 16px; color: #1a1a1a; margin: 0 0 16px;">
-          You've been invited to join <strong>${courseName}</strong> on TurfIQ as
+          You've been invited to join <strong>${courseName}</strong> on Turf360 as
           <strong>${roleLabel}</strong>.
         </p>
         <p style="font-size: 14px; color: #6b7280; margin: 0 0 24px;">

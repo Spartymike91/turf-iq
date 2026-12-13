@@ -451,7 +451,7 @@ export default function CourseForm({ forceCreate = false }: { forceCreate?: bool
       const blob = await res.blob();
       const disposition = res.headers.get("Content-Disposition") ?? "";
       const match = disposition.match(/filename="(.+)"/);
-      const filename = match?.[1] ?? "turfiq-export.xlsx";
+      const filename = match?.[1] ?? "turf360-export.xlsx";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

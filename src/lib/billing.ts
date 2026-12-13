@@ -3,8 +3,8 @@ export type PlanTier = (typeof PLAN_TIERS)[number];
 
 export const PLAN_DISPLAY: Record<PlanTier, { name: string; price: number }> = {
   agronomist: { name: "Agronomist", price: 399 },
-  superintendent: { name: "Superintendent", price: 499 },
-  complete: { name: "Complete", price: 599 },
+  superintendent: { name: "Superintendent", price: 599 },
+  complete: { name: "Complete", price: 799 },
 };
 
 // null = unlimited. Enforced in /api/team/invite — a course with no

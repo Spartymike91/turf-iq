@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "How We Calculate This — Turf IQ",
+  title: "How We Calculate This — Turf360",
 };
 
 function Badge({ tone, children }: { tone: "science" | "heuristic" | "ai" | "manual"; children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export default function HowItWorksPage() {
     <div className="min-h-screen bg-chalk">
       <header className="bg-green-dark px-6 py-4">
         <Link href="/" className="font-serif text-xl text-white">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </Link>
       </header>
 

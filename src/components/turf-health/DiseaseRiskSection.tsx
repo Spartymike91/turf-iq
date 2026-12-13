@@ -696,7 +696,7 @@ export default function DiseaseRiskSection() {
               ))}
               <div className="mt-2 text-[10px] text-mist">
                 Excess/late fall nitrogen, potassium deficiency, and alkaline soil pH are documented
-                risk factors (thatch is another, but isn&apos;t tracked in Turf IQ). Control is
+                risk factors (thatch is another, but isn&apos;t tracked in Turf360). Control is
                 fall-preventive (cultural practice + fungicide timed to the infection window above) —
                 there&apos;s no rescue treatment once infected, and symptoms visible in spring reflect
                 last fall&apos;s conditions, not anything actionable today.

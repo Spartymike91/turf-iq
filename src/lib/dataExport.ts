@@ -43,7 +43,7 @@ const nameMap = (rows: Row[], label: (row: Row) => unknown, key = "id") =>
   new Map(rows.map((r) => [r[key] as string, String(label(r) ?? "")]));
 
 // Adds a readable column right after an ID column, so the spreadsheet still
-// makes sense outside Turf IQ.
+// makes sense outside Turf360.
 function withNames(rows: Row[], lookups: Record<string, [string, Map<string, string>]>): Row[] {
   return rows.map((row) => {
     const out: Row = {};
@@ -189,7 +189,7 @@ export async function buildCourseExport(
   const templateNames = nameMap(taskTemplates, (t) => t.name);
   const payRateByEmployee = new Map(payRates.map((r) => [r.employee_id as string, r.hourly_rate]));
 
-  // Internal billing references are Turf IQ's, not the course's.
+  // Internal billing references are Turf360's, not the course's.
   const course = { ...(courseResult.data as Row) };
   for (const key of ["stripe_customer_id", "stripe_subscription_id", "billing_waived_by"]) delete course[key];
 

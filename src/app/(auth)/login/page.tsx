@@ -54,7 +54,7 @@ export default function LoginPage() {
     <div className="bg-white rounded-xl shadow-2xl overflow-hidden">
       <div className="bg-green-dark p-6 text-center">
         <h1 className="font-serif text-2xl text-white">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </h1>
         <p className="text-white/50 text-sm mt-1">
           Sign in to your account

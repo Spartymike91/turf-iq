@@ -19,7 +19,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <header className="bg-green-dark flex items-center justify-between border-b-2 border-green-forest px-6 py-3 shrink-0">
         <div className="flex items-center gap-4">
           <Link href="/admin" className="font-serif text-[19px] text-white">
-            Turf<span className="text-green-bright">IQ</span>
+            Turf<span className="text-green-bright">360</span>
           </Link>
           <span className="text-[10px] font-mono uppercase tracking-widest text-white/50 border border-white/20 rounded-full px-2 py-0.5">
             Platform Admin

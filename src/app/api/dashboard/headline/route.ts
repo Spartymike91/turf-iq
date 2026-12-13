@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveCourseIdServer } from "@/lib/supabase/course-context.server";
 import { fetchDashboardData, buildPromptSections } from "@/lib/dashboardBriefing";
 
-const SYSTEM_PROMPT = `You are the Turf IQ AI Agronomist, writing a short "Daily Focus" briefing for a golf course superintendent, based ONLY on the data provided below. Do not invent facts or figures. Do not recommend specific fungicide/pesticide/herbicide products or rates — defer to the superintendent's own rotation/compliance program.
+const SYSTEM_PROMPT = `You are the Turf360 AI Agronomist, writing a short "Daily Focus" briefing for a golf course superintendent, based ONLY on the data provided below. Do not invent facts or figures. Do not recommend specific fungicide/pesticide/herbicide products or rates — defer to the superintendent's own rotation/compliance program.
 
 Respond with ONLY a JSON object (no prose, no markdown fences) shaped exactly:
 { "headline": string, "focusItems": string[] }

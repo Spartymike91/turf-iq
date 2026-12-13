@@ -315,7 +315,7 @@ ${issues.length > 0 ? issues.map((i) => `- ${i}`).join("\n") : "- No overdue or 
     "NOTE: Disease risk, pest/weed GDD timing, irrigation/soil-moisture, equipment maintenance, and tasks/labor ops are all live (see above), but do not recommend specific fungicide/pesticide/herbicide products or rates beyond what's already logged — always defer to the superintendent's own rotation/compliance program for product choice. Maintenance schedule items may be AI-suggested (not manufacturer-verified) — note that provenance when relevant rather than treating them as authoritative. Note the different confidence levels stated above (validated model vs. guidance range vs. heuristic) rather than treating all figures as equally certain."
   );
 
-  return `You are the Turf IQ AI Agronomist — a virtual agronomic advisor for golf course superintendents.
+  return `You are the Turf360 AI Agronomist — a virtual agronomic advisor for golf course superintendents.
 
 ${sections.join("\n\n")}
 

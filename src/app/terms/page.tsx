@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Terms of Service — Turf IQ",
+  title: "Terms of Service — Turf360",
 };
 
 export default function TermsPage() {
@@ -9,7 +9,7 @@ export default function TermsPage() {
     <div className="min-h-screen bg-chalk">
       <header className="bg-green-dark px-6 py-4">
         <Link href="/" className="font-serif text-xl text-white">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </Link>
       </header>
 
@@ -21,7 +21,7 @@ export default function TermsPage() {
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">1. Agreement to Terms</h2>
             <p>
-              These Terms of Service (&quot;Terms&quot;) govern access to and use of Turf IQ
+              These Terms of Service (&quot;Terms&quot;) govern access to and use of Turf360
               (the &quot;Service&quot;), a golf course management platform. By creating an
               account, you agree to these Terms on behalf of yourself and, if applicable, the
               golf course or organization you represent (&quot;you&quot; or &quot;your
@@ -32,7 +32,7 @@ export default function TermsPage() {
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">2. The Service</h2>
             <p>
-              Turf IQ provides weather intelligence, disease-risk prediction, irrigation,
+              Turf360 provides weather intelligence, disease-risk prediction, irrigation,
               fertility, pest and weed management, equipment, budget, labor, and task-management
               tools for golf course maintenance operations. Features available to your account
               depend on your subscription tier.
@@ -64,7 +64,7 @@ export default function TermsPage() {
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">5. Your Data</h2>
             <p>
-              You retain ownership of the data you enter into Turf IQ — course details, budgets,
+              You retain ownership of the data you enter into Turf360 — course details, budgets,
               labor and employee records, task logs, and everything else tied to your course. We
               use it only to operate and improve the Service for you. You can export a full copy
               of your course&apos;s data at any time from Course Settings, and you can request
@@ -80,7 +80,7 @@ export default function TermsPage() {
             <h2 className="font-serif text-lg text-green-dark mb-2">6. Employee &amp; Staff Data</h2>
             <p>
               If you enter information about your employees (names, roles, time records, pay
-              rates) into Turf IQ, you confirm you have the right to do so under applicable
+              rates) into Turf360, you confirm you have the right to do so under applicable
               employment and privacy law, and that you&apos;ll handle that data responsibly on
               your end as well.
             </p>
@@ -98,7 +98,7 @@ export default function TermsPage() {
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">8. Disclaimers</h2>
             <p>
-              Turf IQ provides agronomic guidance — including disease-risk predictions and AI-
+              Turf360 provides agronomic guidance — including disease-risk predictions and AI-
               generated recommendations — as decision support, not a guarantee of outcomes.
               Weather data is sourced from third-party providers and may be incomplete or
               delayed. You remain responsible for agronomic and business decisions made using
@@ -109,7 +109,7 @@ export default function TermsPage() {
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">9. Limitation of Liability</h2>
             <p>
-              To the fullest extent permitted by law, Turf IQ is not liable for indirect,
+              To the fullest extent permitted by law, Turf360 is not liable for indirect,
               incidental, or consequential damages arising from use of the Service. Our total
               liability for any claim is limited to the amount you paid us in the twelve months
               preceding the claim.

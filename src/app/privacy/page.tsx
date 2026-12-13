@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Privacy Policy — Turf IQ",
+  title: "Privacy Policy — Turf360",
 };
 
 export default function PrivacyPage() {
@@ -9,7 +9,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-chalk">
       <header className="bg-green-dark px-6 py-4">
         <Link href="/" className="font-serif text-xl text-white">
-          Turf<span className="text-green-bright">IQ</span>
+          Turf<span className="text-green-bright">360</span>
         </Link>
       </header>
 
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <div className="flex flex-col gap-6 text-[14px] leading-relaxed text-ink">
           <section>
             <h2 className="font-serif text-lg text-green-dark mb-2">1. What We Collect</h2>
-            <p className="mb-2">Turf IQ collects:</p>
+            <p className="mb-2">Turf360 collects:</p>
             <ul className="list-disc pl-5 flex flex-col gap-1">
               <li><strong>Account data</strong> — name and email address for you and any team members you invite.</li>
               <li><strong>Course data</strong> — course profile, location, grass type, budgets, expenses, equipment, and maintenance records you enter.</li>
@@ -54,7 +54,7 @@ export default function PrivacyPage() {
             <h2 className="font-serif text-lg text-green-dark mb-2">4. Who Can See Your Data</h2>
             <p>
               Your course&apos;s data is visible only to members of your course, scoped by
-              their role. Turf IQ platform staff can view course data only for support
+              their role. Turf360 platform staff can view course data only for support
               purposes, and any edits made by staff on your behalf require a separate, logged
               authorization step. We never share your course&apos;s data with other customers.
             </p>

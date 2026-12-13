@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(lines.join("\n"), {
       headers: {
         "Content-Type": "text/csv",
-        "Content-Disposition": `attachment; filename="turfiq-task-time-report-${start}-to-${end}.csv"`,
+        "Content-Disposition": `attachment; filename="turf360-task-time-report-${start}-to-${end}.csv"`,
       },
     });
   }
