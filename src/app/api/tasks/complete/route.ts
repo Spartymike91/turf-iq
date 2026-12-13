@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveCourseIdServer } from "@/lib/supabase/course-context.server";
 import { canManageAssignment } from "@/lib/taskPermissions";
 import { upsertTaskLaborExpense } from "@/lib/taskLabor";
-import { localToday } from "@/lib/taskNotify";
+import { localToday, pushNextTask } from "@/lib/taskNotify";
 
 const MATERIALS_CATEGORY = "Materials & Supplies";
 
@@ -168,6 +168,10 @@ export async function POST(request: NextRequest) {
 
   if (assignment.repair_id) {
     await finishRepair(adminClient, courseId, assignment.repair_id, actualMinutes);
+  }
+
+  if (updated.assigned_to) {
+    await pushNextTask(adminClient, updated.assigned_to).catch((err) => console.error("next task push error:", err));
   }
 
   return NextResponse.json({ assignment: updated, laborExpense, materialsExpense, maintenanceLog });

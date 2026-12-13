@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendPushToCourseMember } from "@/lib/push";
+import { queuedTaskIds, type QueueTask } from "@/lib/taskQueue";
 import { MOW_DIRECTIONS } from "@/lib/mowDirections";
 import { CLEANUP_LAP_DIRECTIONS } from "@/lib/cleanupLapDirections";
 
@@ -16,7 +17,7 @@ export type TaskPushKind = "assigned" | "updated" | "today";
 
 export interface TaskPushResult {
   sent: boolean;
-  reason?: "not_found" | "unassigned" | "complete" | "not_today" | "no_account" | "self";
+  reason?: "not_found" | "unassigned" | "complete" | "not_today" | "no_account" | "self" | "queued";
 }
 
 function describeTask(task: {
@@ -57,9 +58,14 @@ export async function pushTaskToAssignee(
 
   const { data: employee } = await adminClient
     .from("employees")
-    .select("course_member_id")
+    .select("course_member_id, one_task_at_a_time")
     .eq("id", task.assigned_to)
     .maybeSingle();
+  // Not their turn yet: pushNextTask announces it once the one before is done.
+  if (employee?.one_task_at_a_time) {
+    const day = await dayTasks(adminClient, task.assigned_to, task.scheduled_date);
+    if (queuedTaskIds(day, new Set([task.assigned_to])).has(task.id)) return { sent: false, reason: "queued" };
+  }
   const memberId = employee?.course_member_id as string | null | undefined;
   if (!memberId) return { sent: false, reason: "no_account" };
   // A manager assigning a task to themselves doesn't need a push about it.
@@ -77,4 +83,38 @@ export async function pushTaskToAssignee(
   });
   await adminClient.from("task_assignments").update({ notified_for_date: task.scheduled_date }).eq("id", task.id);
   return { sent: true };
+}
+
+type DayTask = QueueTask & { notified_for_date: string | null };
+
+async function dayTasks(adminClient: SupabaseClient, employeeId: string, date: string): Promise<DayTask[]> {
+  const { data } = await adminClient
+    .from("task_assignments")
+    .select("id, assigned_to, scheduled_date, priority, status, created_at, show_next, notified_for_date")
+    .eq("assigned_to", employeeId)
+    .eq("scheduled_date", date);
+  return (data ?? []) as DayTask[];
+}
+
+// For someone who sees one task at a time: announces today's task whose turn
+// has just come (the one before was finished, or a manager let it through).
+export async function pushNextTask(
+  adminClient: SupabaseClient,
+  employeeId: string,
+  options: { skipCourseMemberId?: string } = {}
+): Promise<TaskPushResult> {
+  const { data: employee } = await adminClient
+    .from("employees")
+    .select("one_task_at_a_time")
+    .eq("id", employeeId)
+    .maybeSingle();
+  if (!employee?.one_task_at_a_time) return { sent: false, reason: "not_found" };
+
+  const today = localToday();
+  const day = await dayTasks(adminClient, employeeId, today);
+  const hidden = queuedTaskIds(day, new Set([employeeId]));
+  const next = day
+    .filter((t) => t.status === "not_started" && !hidden.has(t.id) && t.notified_for_date !== today)
+    .sort((a, b) => a.priority - b.priority)[0];
+  return next ? pushTaskToAssignee(adminClient, next.id, "assigned", options) : { sent: false, reason: "not_found" };
 }

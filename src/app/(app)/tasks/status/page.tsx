@@ -12,6 +12,7 @@ import type { MowDirection } from "@/lib/mowDirections";
 import CleanupLapDirectionIcon from "@/components/tasks/CleanupLapDirectionIcon";
 import type { CleanupLapDirection } from "@/lib/cleanupLapDirections";
 import type { WeatherResult } from "@/lib/weather";
+import { queuedTaskIds } from "@/lib/taskQueue";
 import MonthCalendar, { type CalendarEvent, EVENT_COLORS } from "@/components/tasks/MonthCalendar";
 import { formatMinutes, actualMinutesFor, parseEstimatedMinutes } from "@/lib/taskDuration";
 
@@ -20,6 +21,7 @@ interface Employee {
   name: string;
   color: string | null;
   course_member_id: string | null;
+  one_task_at_a_time?: boolean;
 }
 
 interface TaskAssignment {
@@ -40,6 +42,9 @@ interface TaskAssignment {
   quality_rating: number | null;
   scheduled_date: string;
   notes: string | null;
+  series_id?: string | null;
+  show_next?: boolean | null;
+  created_at?: string | null;
 }
 
 interface TimeEntry {
@@ -136,7 +141,7 @@ export default function TaskStatusPage() {
       setCourseId(context.courseId);
 
       const [{ data: emp }, { data: membership }, { data: calEvents }, { data: openTimeEntries }] = await Promise.all([
-        supabase.from("employees").select("id, name, color, course_member_id").eq("course_id", context.courseId),
+        supabase.from("employees").select("id, name, color, course_member_id, one_task_at_a_time").eq("course_id", context.courseId),
         supabase.from("course_members").select("id, role").eq("user_id", user.id).eq("course_id", context.courseId).maybeSingle(),
         supabase
           .from("calendar_events")
@@ -184,11 +189,17 @@ export default function TaskStatusPage() {
           .eq("course_id", courseId!)
           .gt("scheduled_date", viewDate)
           .order("scheduled_date", { ascending: true })
-          .limit(15),
+          .limit(200),
       ]);
       if (cancelled) return;
       setTasks(assign ?? []);
-      setUpcoming(future ?? []);
+      // A multi-day task shows once, on its next day, not once per day.
+      const seen = new Set<string>();
+      setUpcoming(
+        (future ?? [])
+          .filter((t) => !t.series_id || (!seen.has(t.series_id) && seen.add(t.series_id)))
+          .slice(0, 15)
+      );
       setTasksLoading(false);
     }
     loadTasks();
@@ -211,7 +222,6 @@ export default function TaskStatusPage() {
     return myRole === "owner" || myRole === "superintendent" || task.assigned_to === myEmployeeId;
   }
 
-  const detailTask = detailId ? [...tasks, ...upcoming].find((t) => t.id === detailId) ?? null : null;
   const isManager = myRole === "owner" || myRole === "superintendent";
   // Wider than isManager on purpose — Robert asked for himself (owner) and
   // Nick (assistant on his real course) to be able to correct task time,
@@ -219,6 +229,38 @@ export default function TaskStatusPage() {
   // (see canEditTaskTime in taskPermissions.ts for why that's not reused).
   const canEditTime = myRole === "owner" || myRole === "superintendent" || myRole === "assistant";
   const myOpenEntry = myEmployeeId ? openEntries.find((e) => e.employee_id === myEmployeeId) ?? null : null;
+
+  // Managers see everything, with waiting tasks labelled. Everyone else only
+  // sees the current task for people set to "one at a time".
+  const seesAll = canEditTime;
+  const oneAtATime = new Set(employees.filter((e) => e.one_task_at_a_time).map((e) => e.id));
+  const queued = queuedTaskIds(tasks, oneAtATime);
+  const visibleTasks = seesAll ? tasks : tasks.filter((t) => !queued.has(t.id));
+  const visibleUpcoming = seesAll ? upcoming : upcoming.filter((t) => !t.assigned_to || !oneAtATime.has(t.assigned_to));
+  const detailTask = detailId ? [...visibleTasks, ...visibleUpcoming].find((t) => t.id === detailId) ?? null : null;
+
+  // The task currently holding the others back, one per person.
+  const blockers = new Set<string>();
+  for (const id of new Set(tasks.filter((t) => queued.has(t.id)).map((t) => t.assigned_to))) {
+    const current = tasks
+      .filter((t) => t.assigned_to === id && t.status !== "complete" && !t.show_next && !queued.has(t.id))
+      .sort((a, b) => a.priority - b.priority)[0];
+    if (current) blockers.add(current.id);
+  }
+
+  async function showNextTask(task: TaskAssignment) {
+    const { error: updateError } = await createClient()
+      .from("task_assignments")
+      .update({ show_next: true })
+      .eq("id", task.id);
+    if (updateError) return;
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, show_next: true } : t)));
+    fetch("/api/tasks/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assignment_id: task.id, kind: "next" }),
+    }).catch(() => {});
+  }
 
   async function handleClock(action: "clock_in" | "clock_out") {
     setClockLoading(true);
@@ -487,10 +529,10 @@ export default function TaskStatusPage() {
   // Group today's tasks by crew member — each employee gets a card listing
   // their jobs in order, rather than one global board split by status.
   // Tasks with no assignee collect into a trailing "Unassigned" card.
-  const crewCards = useMemo(() => {
+  const crewCards = (() => {
     const byEmployee = new Map<string, TaskAssignment[]>();
     const unassigned: TaskAssignment[] = [];
-    for (const t of tasks) {
+    for (const t of visibleTasks) {
       if (!t.assigned_to) {
         unassigned.push(t);
         continue;
@@ -509,7 +551,7 @@ export default function TaskStatusPage() {
       cards.push({ employeeId: "unassigned", name: "Unassigned", tasks: [...unassigned].sort((a, b) => a.priority - b.priority) });
     }
     return cards;
-  }, [tasks, employees, myEmployeeId]);
+  })();
 
   const eventsInView = useMemo(() => {
     const monthStart = `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-01`;
@@ -566,7 +608,7 @@ export default function TaskStatusPage() {
             )}
           </div>
           <div className="text-[13px] text-mist mt-1">
-            {tasks.filter((t) => t.status === "complete").length} of {tasks.length} complete
+            {visibleTasks.filter((t) => t.status === "complete").length} of {visibleTasks.length} complete
           </div>
         </div>
       </div>
@@ -650,6 +692,14 @@ export default function TaskStatusPage() {
                         {STATUS_LABEL[t.status].toUpperCase()}
                       </span>
                     </div>
+                    {queued.has(t.id) && (
+                      <div className="text-[10px] text-mist italic mb-1">Hidden from them until earlier tasks are done</div>
+                    )}
+                    {seesAll && blockers.has(t.id) && (
+                      <button onClick={() => showNextTask(t)} className="text-mist font-semibold hover:text-ink block mb-1">
+                        Show them the next task →
+                      </button>
+                    )}
                     {t.status === "paused" && t.paused_at && (
                       <div className="text-[10px] text-amber-800 mb-1">
                         ⏸ Paused since{" "}
@@ -728,11 +778,11 @@ export default function TaskStatusPage() {
         </div>
       )}
 
-      {upcoming.length > 0 && (
+      {visibleUpcoming.length > 0 && (
         <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden">
           <div className="px-5 py-4 border-b-[1.5px] border-rule font-serif text-lg text-green-dark">Upcoming</div>
           <div className="divide-y divide-rule">
-            {upcoming.map((t) => (
+            {visibleUpcoming.map((t) => (
               <div key={t.id} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="text-xs font-mono text-mist w-16 shrink-0">
                   {new Date(`${t.scheduled_date}T00:00:00`).toLocaleDateString("en-US", {

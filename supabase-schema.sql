@@ -2545,3 +2545,14 @@ CREATE POLICY "Platform admins can view equipment_repairs"
   ON equipment_repairs FOR SELECT USING (public.is_platform_admin());
 
 ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS repair_id UUID REFERENCES equipment_repairs(id) ON DELETE SET NULL;
+
+-- ============================================
+-- MULTI-DAY TASKS AND ONE-TASK-AT-A-TIME
+-- ============================================
+-- A multi-day task is one row per day sharing series_id. For an employee with
+-- one_task_at_a_time, later tasks stay hidden until earlier ones are done;
+-- show_next is a manager letting the next one through anyway.
+ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS series_id UUID;
+CREATE INDEX IF NOT EXISTS task_assignments_series ON task_assignments (series_id) WHERE series_id IS NOT NULL;
+ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS show_next BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS one_task_at_a_time BOOLEAN NOT NULL DEFAULT false;

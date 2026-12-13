@@ -1,5 +1,6 @@
 "use client";
 
+import { queuedTaskIds } from "@/lib/taskQueue";
 import { localDateStr } from "@/lib/localDate";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -8,12 +9,13 @@ import TaskDetailModal, { type CrewTask } from "@/components/tasks/TaskDetailMod
 import ChatNotificationsToggle from "@/components/chat/ChatNotificationsToggle";
 import type { WeatherResult } from "@/lib/weather";
 
-type TaskAssignment = CrewTask;
+type TaskAssignment = CrewTask & { priority: number; created_at?: string | null; show_next?: boolean | null };
 
 interface Employee {
   id: string;
   name: string;
   course_member_id: string | null;
+  one_task_at_a_time?: boolean;
 }
 
 interface OpenEntry {
@@ -53,7 +55,7 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
       } = await supabase.auth.getUser();
 
       const [{ data: emp }, { data: today }, { data: future }, membershipResult, weatherResult] = await Promise.all([
-        supabase.from("employees").select("id, name, course_member_id").eq("course_id", courseId),
+        supabase.from("employees").select("id, name, course_member_id, one_task_at_a_time").eq("course_id", courseId),
         supabase.from("task_assignments").select("*").eq("course_id", courseId).eq("scheduled_date", todayStr()),
         supabase
           .from("task_assignments")
@@ -144,11 +146,17 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
   }
 
   const nameOf = (id: string | null) => employees.find((e) => e.id === id)?.name ?? "Unassigned";
-  const myTasks = myEmployeeId ? todayTasks.filter((t) => t.assigned_to === myEmployeeId) : [];
-  const otherTasks = myEmployeeId ? todayTasks.filter((t) => t.assigned_to !== myEmployeeId) : todayTasks;
-  const doneCount = todayTasks.filter((t) => t.status === "complete").length;
-  const detailTask = detailId ? [...todayTasks, ...upcoming].find((t) => t.id === detailId) ?? null : null;
-  const detailIsToday = !!detailTask && todayTasks.some((t) => t.id === detailTask.id);
+  // People set to "one at a time" only see their current task here.
+  const seesAll = myRole === "owner" || myRole === "superintendent" || myRole === "assistant";
+  const oneAtATime = new Set(seesAll ? [] : employees.filter((e) => e.one_task_at_a_time).map((e) => e.id));
+  const queued = queuedTaskIds(todayTasks, oneAtATime);
+  const visibleToday = todayTasks.filter((t) => !queued.has(t.id));
+  const visibleUpcoming = upcoming.filter((t) => !t.assigned_to || !oneAtATime.has(t.assigned_to));
+  const myTasks = myEmployeeId ? visibleToday.filter((t) => t.assigned_to === myEmployeeId) : [];
+  const otherTasks = myEmployeeId ? visibleToday.filter((t) => t.assigned_to !== myEmployeeId) : visibleToday;
+  const doneCount = visibleToday.filter((t) => t.status === "complete").length;
+  const detailTask = detailId ? [...visibleToday, ...visibleUpcoming].find((t) => t.id === detailId) ?? null : null;
+  const detailIsToday = !!detailTask && visibleToday.some((t) => t.id === detailTask.id);
 
   function TaskRow({ t, showActions }: { t: TaskAssignment; showActions: boolean }) {
     return (
@@ -261,7 +269,7 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
         <div className="px-5 py-4 border-b-[1.5px] border-rule flex items-center justify-between">
           <div className="font-serif text-lg text-green-dark">{myEmployeeId ? "My Tasks Today" : "Today's Direction"}</div>
           <div className="text-xs text-mist">
-            {myEmployeeId ? `${myTasks.filter((t) => t.status === "complete").length} of ${myTasks.length} done` : `${doneCount} of ${todayTasks.length} done`}
+            {myEmployeeId ? `${myTasks.filter((t) => t.status === "complete").length} of ${myTasks.length} done` : `${doneCount} of ${visibleToday.length} done`}
           </div>
         </div>
         {(myEmployeeId ? myTasks : todayTasks).length === 0 ? (
@@ -286,11 +294,11 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
         </div>
       )}
 
-      {upcoming.length > 0 && (
+      {visibleUpcoming.length > 0 && (
         <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden">
           <div className="px-5 py-4 border-b-[1.5px] border-rule font-serif text-lg text-green-dark">Upcoming</div>
           <div className="divide-y divide-rule">
-            {upcoming.map((t) => (
+            {visibleUpcoming.map((t) => (
               <button key={t.id} onClick={() => setDetailId(t.id)} className="w-full flex items-center gap-3 px-5 py-3 text-sm text-left">
                 <span className="text-xs font-mono text-mist w-16 shrink-0">
                   {new Date(`${t.scheduled_date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" })}

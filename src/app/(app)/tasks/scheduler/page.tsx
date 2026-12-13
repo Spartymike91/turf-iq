@@ -9,6 +9,7 @@ import MowDirectionIcon from "@/components/tasks/MowDirectionIcon";
 import { CLEANUP_LAP_DIRECTIONS, type CleanupLapDirection } from "@/lib/cleanupLapDirections";
 import CleanupLapDirectionIcon from "@/components/tasks/CleanupLapDirectionIcon";
 import { parseEstimatedMinutes } from "@/lib/taskDuration";
+import { datesInRange, shortDay, MAX_SERIES_DAYS } from "@/lib/multiDay";
 
 interface TaskTemplate {
   id: string;
@@ -23,6 +24,7 @@ interface Employee {
   id: string;
   name: string;
   is_active: boolean;
+  one_task_at_a_time: boolean;
 }
 
 interface TimeOffEvent {
@@ -49,6 +51,7 @@ interface TaskAssignment {
   paused_minutes: number | null;
   quality_rating: number | null;
   notes: string | null;
+  series_id?: string | null;
 }
 
 interface EmployeeStat {
@@ -66,6 +69,9 @@ const emptyForm = {
   name: "",
   assigned_to: "",
   scheduled_date: todayStr(),
+  end_date: "",
+  include_saturdays: false,
+  include_sundays: false,
   priority: "1",
   mow_direction: "" as MowDirection | "",
   cleanup_lap_direction: "" as CleanupLapDirection | "",
@@ -86,6 +92,8 @@ export default function TaskSchedulerPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addForm, setAddForm] = useState(emptyForm);
   const [suggestMetric, setSuggestMetric] = useState<"speed" | "quality">("speed");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -98,10 +106,25 @@ export default function TaskSchedulerPage() {
       }
       setCourseId(context.courseId);
 
-      const [{ data: tpl }, { data: emp }, { data: assign }, { data: off }] = await Promise.all([
+      const loadAssignments = async () => {
+        const all: TaskAssignment[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data } = await supabase
+            .from("task_assignments")
+            .select("*")
+            .eq("course_id", context.courseId)
+            .order("scheduled_date", { ascending: false })
+            .order("id")
+            .range(from, from + 999);
+          all.push(...((data ?? []) as TaskAssignment[]));
+          if (!data || data.length < 1000) return all;
+        }
+      };
+
+      const [{ data: tpl }, { data: emp }, assign, { data: off }] = await Promise.all([
         supabase.from("task_templates").select("id, name, category, estimated_duration, target_minutes, icon").eq("course_id", context.courseId).order("name"),
-        supabase.from("employees").select("id, name, is_active").eq("course_id", context.courseId).eq("is_active", true).order("name"),
-        supabase.from("task_assignments").select("*").eq("course_id", context.courseId).order("scheduled_date", { ascending: false }),
+        supabase.from("employees").select("id, name, is_active, one_task_at_a_time").eq("course_id", context.courseId).eq("is_active", true).order("name"),
+        loadAssignments(),
         supabase
           .from("calendar_events")
           .select("employee_id, start_date, end_date")
@@ -110,7 +133,7 @@ export default function TaskSchedulerPage() {
       ]);
       setTemplates(tpl ?? []);
       setEmployees(emp ?? []);
-      setAssignments(assign ?? []);
+      setAssignments(assign);
       setTimeOff((off ?? []) as TimeOffEvent[]);
       setChecking(false);
     }
@@ -118,6 +141,26 @@ export default function TaskSchedulerPage() {
   }, []);
 
   const filtered = assignments.filter((a) => a.scheduled_date === dateFilter);
+
+  const isMultiDay = !editingId && addForm.end_date > addForm.scheduled_date;
+  const rangeDates = isMultiDay
+    ? datesInRange(addForm.scheduled_date, addForm.end_date, {
+        saturdays: addForm.include_saturdays,
+        sundays: addForm.include_sundays,
+      })
+    : [];
+
+  // Days of this multi-day task that haven't been started, after the given one.
+  function laterDays(a: TaskAssignment) {
+    if (!a.series_id) return [];
+    return assignments.filter(
+      (x) => x.series_id === a.series_id && x.scheduled_date > a.scheduled_date && x.status === "not_started"
+    );
+  }
+
+  function lastDay(seriesId: string) {
+    return assignments.reduce((last, x) => (x.series_id === seriesId && x.scheduled_date > last ? x.scheduled_date : last), "");
+  }
 
   function isEmployeeOff(employeeId: string, date: string) {
     return timeOff.some((t) => t.employee_id === employeeId && t.start_date <= date && date <= t.end_date);
@@ -175,7 +218,11 @@ export default function TaskSchedulerPage() {
       setError("Pick a template or enter a task name.");
       return;
     }
-    if (addForm.assigned_to && isEmployeeOff(addForm.assigned_to, addForm.scheduled_date)) {
+    if (!editingId && addForm.end_date && addForm.end_date < addForm.scheduled_date) {
+      setError("The end date is before the start date.");
+      return;
+    }
+    if (!isMultiDay && addForm.assigned_to && isEmployeeOff(addForm.assigned_to, addForm.scheduled_date)) {
       setError(
         `${employees.find((e) => e.id === addForm.assigned_to)?.name ?? "This employee"} is scheduled off on ${addForm.scheduled_date} — pick another date or employee, or remove the time off first.`
       );
@@ -183,6 +230,7 @@ export default function TaskSchedulerPage() {
     }
     setSaving(true);
     setError(null);
+    setNotice(null);
     const supabase = createClient();
 
     if (editingId) {
@@ -224,23 +272,40 @@ export default function TaskSchedulerPage() {
       return;
     }
 
+    // A multi-day task is one ordinary task per day, tied together by series_id.
+    const assignee = addForm.assigned_to;
+    const wanted = isMultiDay ? rangeDates : [addForm.scheduled_date];
+    const daysOff = assignee ? wanted.filter((d) => isEmployeeOff(assignee, d)) : [];
+    const dates = wanted.filter((d) => !daysOff.includes(d));
+    const problem =
+      wanted.length > MAX_SERIES_DAYS
+        ? `That's more than ${MAX_SERIES_DAYS} days. Pick an earlier end date.`
+        : dates.length === 0
+          ? "No working days in that range. Check the weekend boxes or the employee's time off."
+          : null;
+    if (problem) {
+      setError(problem);
+      setSaving(false);
+      return;
+    }
+
+    const row = {
+      course_id: courseId,
+      template_id: addForm.template_id || null,
+      name,
+      assigned_to: assignee || null,
+      priority: Number(addForm.priority) || 1,
+      mow_direction: addForm.mow_direction || null,
+      cleanup_lap_direction: addForm.cleanup_lap_direction || null,
+      icon: template?.icon ?? null,
+      estimated_minutes: template?.target_minutes ?? parseEstimatedMinutes(template?.estimated_duration),
+      notes: addForm.notes || null,
+      ...(dates.length > 1 ? { series_id: crypto.randomUUID() } : {}),
+    };
     const { data, error: insertError } = await supabase
       .from("task_assignments")
-      .insert({
-        course_id: courseId,
-        template_id: addForm.template_id || null,
-        name,
-        assigned_to: addForm.assigned_to || null,
-        scheduled_date: addForm.scheduled_date,
-        priority: Number(addForm.priority) || 1,
-        mow_direction: addForm.mow_direction || null,
-        cleanup_lap_direction: addForm.cleanup_lap_direction || null,
-        icon: template?.icon ?? null,
-        estimated_minutes: template?.target_minutes ?? parseEstimatedMinutes(template?.estimated_duration),
-        notes: addForm.notes || null,
-      })
-      .select()
-      .single();
+      .insert(dates.map((scheduled_date) => ({ ...row, scheduled_date })))
+      .select();
 
     if (insertError) {
       setError(
@@ -249,8 +314,17 @@ export default function TaskSchedulerPage() {
           : insertError.message
       );
     } else if (data) {
-      setAssignments((prev) => [data, ...prev]);
-      notifyAssignee(data.id, "assigned");
+      setAssignments((prev) => [...data, ...prev]);
+      // Later days are announced each morning, so only one push goes out now.
+      const toAnnounce = data.length === 1 ? data[0] : data.find((a) => a.scheduled_date === todayStr());
+      if (toAnnounce) notifyAssignee(toAnnounce.id, "assigned");
+      if (isMultiDay) {
+        setNotice(
+          `Scheduled "${name}" for ${dates.length} day${dates.length === 1 ? "" : "s"}, ${shortDay(dates[0])} to ${shortDay(dates[dates.length - 1])}.` +
+            (daysOff.length ? ` Skipped days off: ${daysOff.map(shortDay).join(", ")}.` : "")
+        );
+        setDateFilter(dates[0]);
+      }
       setAddForm({ ...emptyForm, scheduled_date: addForm.scheduled_date });
       setShowAdd(false);
     }
@@ -274,7 +348,9 @@ export default function TaskSchedulerPage() {
 
   function startEdit(a: TaskAssignment) {
     setEditingId(a.id);
+    setNotice(null);
     setAddForm({
+      ...emptyForm,
       template_id: a.template_id ?? "",
       name: a.template_id ? "" : a.name,
       assigned_to: a.assigned_to ?? "",
@@ -288,7 +364,43 @@ export default function TaskSchedulerPage() {
     setError(null);
   }
 
+  // employeeId null = everyone.
+  async function setOneAtATime(employeeId: string | null, value: boolean) {
+    setError(null);
+    const res = await fetch("/api/tasks/queue-mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employee_id: employeeId ?? undefined, one_at_a_time: value }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? "Couldn't save that setting.");
+      return;
+    }
+    setEmployees((prev) => prev.map((e) => (!employeeId || e.id === employeeId ? { ...e, one_task_at_a_time: value } : e)));
+  }
+
+  async function handleDeleteRest(from: TaskAssignment) {
+    if (!from.series_id) return;
+    const supabase = createClient();
+    const { data, error: deleteError } = await supabase
+      .from("task_assignments")
+      .delete()
+      .eq("series_id", from.series_id)
+      .gte("scheduled_date", from.scheduled_date)
+      .eq("status", "not_started")
+      .select("id");
+    if (deleteError || !data?.length) {
+      setError("You don't have permission to delete tasks. Ask an owner, superintendent, or assistant for access.");
+    } else {
+      const gone = new Set(data.map((d) => d.id));
+      setAssignments((prev) => prev.filter((a) => !gone.has(a.id)));
+    }
+    setDeletingId(null);
+  }
+
   async function handleDelete(id: string) {
+    setDeletingId(null);
     const supabase = createClient();
     const { error: deleteError } = await supabase.from("task_assignments").delete().eq("id", id);
     if (deleteError) {
@@ -328,6 +440,9 @@ export default function TaskSchedulerPage() {
 
       {error && (
         <div className="bg-red/5 border-[1.5px] border-red/40 rounded-lg px-4 py-2 text-xs text-red">{error}</div>
+      )}
+      {notice && (
+        <div className="bg-green-pale border-[1.5px] border-green-bright rounded-lg px-4 py-2 text-xs text-green-dark">{notice}</div>
       )}
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
@@ -391,7 +506,8 @@ export default function TaskSchedulerPage() {
               >
                 <option value="">Unassigned</option>
                 {employees.map((e) => {
-                  const off = isEmployeeOff(e.id, addForm.scheduled_date);
+                  // Over several days, days off are skipped rather than blocking the pick.
+                  const off = !isMultiDay && isEmployeeOff(e.id, addForm.scheduled_date);
                   return (
                     <option key={e.id} value={e.id} disabled={off}>
                       {e.name}
@@ -402,7 +518,7 @@ export default function TaskSchedulerPage() {
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-[11px] font-semibold uppercase tracking-wide">Date</label>
+              <label className="text-[11px] font-semibold uppercase tracking-wide">{editingId ? "Date" : "Start date"}</label>
               <input
                 type="date"
                 value={addForm.scheduled_date}
@@ -410,6 +526,18 @@ export default function TaskSchedulerPage() {
                 className="px-2 py-2 border-[1.5px] border-rule rounded-lg text-sm"
               />
             </div>
+            {!editingId && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-semibold uppercase tracking-wide">End date (optional)</label>
+                <input
+                  type="date"
+                  value={addForm.end_date}
+                  min={addForm.scheduled_date}
+                  onChange={(e) => setAddForm({ ...addForm, end_date: e.target.value })}
+                  className="px-2 py-2 border-[1.5px] border-rule rounded-lg text-sm"
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wide">Task #</label>
               <input
@@ -470,6 +598,26 @@ export default function TaskSchedulerPage() {
                 className="px-2 py-2 border-[1.5px] border-rule rounded-lg text-sm w-full"
               />
             </div>
+            {isMultiDay && (
+              <div className="w-full flex flex-wrap items-center gap-4 text-xs text-ink">
+                {(
+                  [
+                    ["include_saturdays", "Include Saturdays"],
+                    ["include_sundays", "Include Sundays"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={addForm[key]} onChange={(e) => setAddForm({ ...addForm, [key]: e.target.checked })} />
+                    {label}
+                  </label>
+                ))}
+                <span className="text-mist">
+                  {rangeDates.length > MAX_SERIES_DAYS
+                    ? `More than ${MAX_SERIES_DAYS} days — pick an earlier end date.`
+                    : `${rangeDates.length} day${rangeDates.length === 1 ? "" : "s"}, one task each day.`}
+                </span>
+              </div>
+            )}
             <button type="submit" disabled={saving} className="px-4 py-2 bg-green-mid text-white text-sm font-semibold rounded-lg hover:bg-green-dark transition-colors disabled:opacity-50">
               {saving ? "Saving..." : editingId ? "Save changes" : "Save"}
             </button>
@@ -559,6 +707,11 @@ export default function TaskSchedulerPage() {
                       {a.name}
                       <MowDirectionIcon direction={a.mow_direction} />
                       <CleanupLapDirectionIcon direction={a.cleanup_lap_direction} />
+                      {a.series_id && (
+                        <span className="text-[10px] font-mono font-normal text-mist">
+                          multi-day · through {shortDay(lastDay(a.series_id))}
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-mist">{employees.find((e) => e.id === a.assigned_to)?.name ?? "Unassigned"}</td>
@@ -574,9 +727,27 @@ export default function TaskSchedulerPage() {
                         Edit
                       </button>
                     )}
-                    <button onClick={() => handleDelete(a.id)} className="text-mist text-xs font-semibold hover:text-red">
-                      Delete
-                    </button>
+                    {deletingId === a.id ? (
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                        <span className="text-mist font-normal">Delete:</span>
+                        <button onClick={() => handleDelete(a.id)} className="text-red">
+                          This day
+                        </button>
+                        <button onClick={() => handleDeleteRest(a)} className="text-red">
+                          This + {laterDays(a).length} later
+                        </button>
+                        <button onClick={() => setDeletingId(null)} className="text-mist">
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => (laterDays(a).length ? setDeletingId(a.id) : handleDelete(a.id))}
+                        className="text-mist text-xs font-semibold hover:text-red"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -585,6 +756,47 @@ export default function TaskSchedulerPage() {
           </div>
         )}
       </div>
+
+      {employees.length > 0 && (
+        <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
+          <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule flex-wrap gap-3">
+            <div>
+              <div className="font-serif text-lg text-green-dark">What employees see</div>
+              <div className="text-xs text-mist">All their tasks, or only the current one until it&apos;s finished.</div>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-mist">Everyone:</span>
+              <button onClick={() => setOneAtATime(null, false)} className="px-2.5 py-1 border-[1.5px] border-rule rounded-lg font-semibold hover:border-green-mid">
+                All tasks
+              </button>
+              <button onClick={() => setOneAtATime(null, true)} className="px-2.5 py-1 border-[1.5px] border-rule rounded-lg font-semibold hover:border-green-mid">
+                One at a time
+              </button>
+            </div>
+          </div>
+          <div className="divide-y divide-rule">
+            {employees.map((e) => (
+              <div key={e.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
+                <span className="text-ink">{e.name}</span>
+                <div className="flex gap-1 bg-chalk border-[1.5px] border-rule rounded-lg p-0.5">
+                  {[false, true].map((value) => (
+                    <button
+                      key={String(value)}
+                      onClick={() => setOneAtATime(e.id, value)}
+                      aria-pressed={!!e.one_task_at_a_time === value}
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
+                        !!e.one_task_at_a_time === value ? "bg-green-mid text-white" : "text-mist hover:text-ink"
+                      }`}
+                    >
+                      {value ? "One at a time" : "All tasks"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

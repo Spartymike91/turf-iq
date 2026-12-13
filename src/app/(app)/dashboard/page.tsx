@@ -212,6 +212,13 @@ export default function DashboardPage() {
     } else if (data) {
       setTasks((prev) => prev.map((t) => (t.id === data.id ? data : t)));
       scheduleRefresh();
+      if (completing) {
+        fetch("/api/tasks/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ assignment_id: data.id, kind: "next" }),
+        }).catch(() => {});
+      }
     }
   }
 
