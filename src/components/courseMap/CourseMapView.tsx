@@ -40,6 +40,14 @@ function createDotIcon(L: typeof LType, color: string) {
   return L.divIcon({ html: svg, className: "", iconSize: [20, 20], iconAnchor: [10, 10] });
 }
 
+// Sprinkler heads are small so a few hundred stay readable, inside a larger
+// invisible box so a finger can still hit one. A white dot marks a head with a note.
+function createHeadIcon(L: typeof LType, hasNote: boolean, selected: boolean) {
+  const ring = selected ? "#facc15" : "white";
+  const svg = `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="6" fill="#0284c7" stroke="${ring}" stroke-width="${selected ? 3 : 2}"/>${hasNote ? '<circle cx="12" cy="12" r="2" fill="white"/>' : ""}</svg>`;
+  return L.divIcon({ html: svg, className: "", iconSize: [24, 24], iconAnchor: [12, 12] });
+}
+
 // Purely presentational, same split as MonthCalendar.tsx / tasks/status —
 // owns only the Leaflet map lifecycle and click/marker events; the popup,
 // form state, and CRUD all live in the page that renders this.
@@ -53,6 +61,11 @@ export default function CourseMapView({
   onShapeComplete,
   onDrawCancel,
   debug,
+  heads,
+  headsMovable,
+  selectedHeadId,
+  onHeadClick,
+  onHeadMove,
 }: {
   center: { lat: number; lng: number };
   notes: CourseMapNote[];
@@ -84,11 +97,20 @@ export default function CourseMapView({
   // Chrome, mobile viewport emulation). Safe to delete once that's
   // resolved; nothing here runs unless debug is explicitly true.
   debug?: boolean;
+  // The sprinkler layer; leave undefined to show none.
+  heads?: { id: string; lat: number; lng: number; note: string }[];
+  headsMovable?: boolean;
+  selectedHeadId?: string | null;
+  onHeadClick?: (headId: string, clientX: number, clientY: number) => void;
+  onHeadMove?: (headId: string, lat: number, lng: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LType.Map | undefined>(undefined);
   const markersLayerRef = useRef<LType.LayerGroup | undefined>(undefined);
   const drawPreviewLayerRef = useRef<LType.Polyline | undefined>(undefined);
+  const headsLayerRef = useRef<LType.LayerGroup | undefined>(undefined);
+  const onHeadClickRef = useRef(onHeadClick);
+  const onHeadMoveRef = useRef(onHeadMove);
   const onMapClickRef = useRef(onMapClick);
   const onMarkerClickRef = useRef(onMarkerClick);
   const onShapeCompleteRef = useRef(onShapeComplete);
@@ -117,7 +139,13 @@ export default function CourseMapView({
     onDrawCancelRef.current = onDrawCancel;
     canAddRef.current = canAdd;
     drawModeRef.current = drawMode;
-  }, [onMapClick, onMarkerClick, onShapeComplete, onDrawCancel, canAdd, drawMode]);
+    onHeadClickRef.current = onHeadClick;
+    onHeadMoveRef.current = onHeadMove;
+  }, [onMapClick, onMarkerClick, onShapeComplete, onDrawCancel, canAdd, drawMode, onHeadClick, onHeadMove]);
+
+  useEffect(() => {
+    containerRef.current?.classList.toggle("cursor-crosshair", canAdd || drawMode);
+  }, [canAdd, drawMode, mapReady]);
 
   useEffect(() => {
     if (!drawMode) return;
@@ -181,10 +209,12 @@ export default function CourseMapView({
 
       L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        { attribution: "Tiles &copy; Esri", maxZoom: 20 }
+        // Past level 19 the imagery is enlarged, which helps place close-together points.
+        { attribution: "Tiles &copy; Esri", maxZoom: 21, maxNativeZoom: 19 }
       ).addTo(map);
 
       markersLayerRef.current = L.layerGroup().addTo(map);
+      headsLayerRef.current = L.layerGroup().addTo(map);
 
       // Raw DOM listeners, independent of Leaflet's own click handling —
       // these fire (or don't) regardless of whether Leaflet successfully
@@ -226,6 +256,7 @@ export default function CourseMapView({
       mapRef.current?.remove();
       mapRef.current = undefined;
       markersLayerRef.current = undefined;
+      headsLayerRef.current = undefined;
       drawPreviewLayerRef.current = undefined;
     };
     // Deliberately mount-only: re-running this on every center change would
@@ -262,6 +293,30 @@ export default function CourseMapView({
     });
   }, [notes, mapReady]);
 
+  useEffect(() => {
+    if (!mapReady || !headsLayerRef.current) return;
+    const layer = headsLayerRef.current;
+    import("leaflet").then((L) => {
+      layer.clearLayers();
+      (heads ?? []).forEach((head) => {
+        const marker = L.marker([head.lat, head.lng], {
+          icon: createHeadIcon(L, !!head.note, head.id === selectedHeadId),
+          draggable: headsMovable,
+        });
+        marker.on("click", (e: LType.LeafletMouseEvent) => {
+          L.DomEvent.stopPropagation(e);
+          const screenPoint = screenPointFor(marker.getLatLng());
+          if (screenPoint) onHeadClickRef.current?.(head.id, screenPoint.x, screenPoint.y);
+        });
+        marker.on("dragend", () => {
+          const { lat, lng } = marker.getLatLng();
+          onHeadMoveRef.current?.(head.id, lat, lng);
+        });
+        marker.addTo(layer);
+      });
+    });
+  }, [heads, headsMovable, selectedHeadId, mapReady]);
+
   // Live preview of the in-progress shape while drawing — a dashed outline
   // that grows with each vertex, redrawn (not just updated) on every point
   // since Leaflet's setLatLngs needs at least 2 points and drawPoints
@@ -286,7 +341,8 @@ export default function CourseMapView({
 
   return (
     <div className="relative w-full h-full">
-      <div ref={containerRef} className={`w-full h-full rounded-[10px] ${canAdd || drawMode ? "cursor-crosshair" : ""}`} />
+      {/* This className must never change: React would wipe the classes Leaflet adds to the element. */}
+      <div ref={containerRef} className="w-full h-full rounded-[10px]" />
       {drawMode && (
         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-[1500] bg-white border-[1.5px] border-rule rounded-lg shadow-lg px-3 py-2 flex items-center gap-3 text-xs">
           <span className="text-ink font-medium">

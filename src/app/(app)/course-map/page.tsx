@@ -14,6 +14,11 @@ const CourseMapView = dynamic(() => import("@/components/courseMap/CourseMapView
   loading: () => <div className="w-full h-full flex items-center justify-center text-mist text-sm">Loading map…</div>,
 });
 
+import { useSprinklers, SprinklerPopup } from "@/components/courseMap/SprinklerPanel";
+
+// One fixed list, so the map doesn't redraw its notes on every render.
+const NO_NOTES: CourseMapNote[] = [];
+
 interface NoteRow extends CourseMapNote {
   created_by: string | null;
   created_at: string;
@@ -55,6 +60,37 @@ export default function CourseMapPage() {
   const popupRef = useRef<HTMLDivElement>(null);
 
   const isManager = myRole === "owner" || myRole === "superintendent" || myRole === "assistant";
+
+  const [layer, setLayer] = useState<"notes" | "sprinklers">("notes");
+  const [editingHeads, setEditingHeads] = useState(false);
+  const [headPopup, setHeadPopup] = useState<{ id: string; x: number; y: number } | null>(null);
+  const showSprinklers = isManager && layer === "sprinklers";
+  const sprinklers = useSprinklers(courseId, myMemberId, showSprinklers);
+  const viewedHead = headPopup ? sprinklers.heads.find((h) => h.id === headPopup.id) : undefined;
+
+  useEffect(() => {
+    if (!headPopup) return;
+    function close(e: MouseEvent | KeyboardEvent) {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest("[data-sprinkler-popup]")) {
+        setHeadPopup(null);
+      }
+    }
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [headPopup]);
+
+  function switchLayer(next: "notes" | "sprinklers") {
+    setLayer(next);
+    setEditingHeads(false);
+    setHeadPopup(null);
+    setPopup(null);
+    setEditingNoteId(null);
+    setDrawMode(false);
+  }
 
   useEffect(() => {
     async function load() {
@@ -144,6 +180,10 @@ export default function CourseMapPage() {
   }
 
   function handleMapClick(lat: number, lng: number, x: number, y: number) {
+    if (showSprinklers) {
+      sprinklers.add(lat, lng);
+      return;
+    }
     setPopup({ mode: "add", lat, lng, x, y });
     setEditingNoteId(null);
     setNoteCategory("general");
@@ -327,7 +367,11 @@ export default function CourseMapPage() {
           <div className="font-mono text-[10px] uppercase tracking-widest text-green-forest mb-1">Course Map</div>
           <div className="font-serif text-2xl text-green-dark">{courseAddress}</div>
           <div className="text-[13px] text-mist mt-1">
-            {drawMode
+            {showSprinklers
+              ? editingHeads
+                ? "Tap the map to add a head. Drag a head to move it. Tap a head for its note."
+                : "Tap a head to read or add a note."
+              : drawMode
               ? "Click the map to trace a zone — use Finish Shape or Cancel above when done."
               : isManager
                 ? "Click anywhere on the map to drop a note."
@@ -335,21 +379,69 @@ export default function CourseMapPage() {
           </div>
         </div>
         {isManager && !drawMode && (
-          <button
-            type="button"
-            onClick={handleStartDrawing}
-            className="px-3.5 py-2 border-[1.5px] border-rule rounded-lg text-sm font-semibold hover:border-green-mid transition-colors"
-          >
-            ⬟ Draw Zone
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex border-[1.5px] border-rule rounded-lg overflow-hidden text-sm font-semibold">
+              {(["notes", "sprinklers"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => switchLayer(value)}
+                  className={`px-3.5 py-2 ${layer === value ? "bg-green-mid text-white" : "bg-white hover:bg-green-pale"}`}
+                >
+                  {value === "notes" ? "Notes" : "Sprinklers"}
+                </button>
+              ))}
+            </div>
+            {!showSprinklers ? (
+              <button
+                type="button"
+                onClick={handleStartDrawing}
+                className="px-3.5 py-2 border-[1.5px] border-rule rounded-lg text-sm font-semibold hover:border-green-mid transition-colors"
+              >
+                ⬟ Draw Zone
+              </button>
+            ) : (
+              <>
+                {editingHeads && sprinklers.undoId && (
+                  <button
+                    type="button"
+                    onClick={() => sprinklers.remove(sprinklers.undoId!)}
+                    className="px-3.5 py-2 border-[1.5px] border-rule rounded-lg text-sm font-semibold hover:border-green-mid"
+                  >
+                    ↶ Undo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!sprinklers.loaded}
+                  onClick={() => setEditingHeads((v) => !v)}
+                  className="px-3.5 py-2 border-[1.5px] border-green-mid rounded-lg text-sm font-semibold text-green-dark hover:bg-green-pale disabled:opacity-50"
+                >
+                  {editingHeads ? "Done" : "Edit heads"}
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
+
+      {showSprinklers && (
+        <div className="text-xs text-mist mb-2">
+          {!sprinklers.loaded ? "Loading heads…" : `${sprinklers.heads.length} head${sprinklers.heads.length === 1 ? "" : "s"} marked`}
+          {sprinklers.error && <span className="text-red ml-2">{sprinklers.error}</span>}
+        </div>
+      )}
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden h-[520px] mb-4">
         <CourseMapView
           center={center}
-          notes={notes}
-          canAdd={isManager}
+          notes={showSprinklers ? NO_NOTES : notes}
+          canAdd={showSprinklers ? editingHeads : isManager}
+          heads={showSprinklers ? sprinklers.heads : undefined}
+          headsMovable={editingHeads}
+          selectedHeadId={headPopup?.id ?? null}
+          onHeadClick={(id, x, y) => setHeadPopup({ id, x, y })}
+          onHeadMove={(id, lat, lng) => sprinklers.update(id, { lat, lng })}
           drawMode={drawMode}
           onMapClick={handleMapClick}
           onMarkerClick={handleMarkerClick}
@@ -359,7 +451,21 @@ export default function CourseMapPage() {
         />
       </div>
 
-      {notes.length > 0 && (
+      {viewedHead && headPopup && (
+        <SprinklerPopup
+          key={viewedHead.id}
+          head={viewedHead}
+          style={{
+            left: Math.max(8, Math.min(headPopup.x + 10, window.innerWidth - 270)),
+            top: Math.max(8, Math.min(headPopup.y + 10, window.innerHeight - 220)),
+          }}
+          onSave={(note) => sprinklers.update(viewedHead.id, { note })}
+          onDelete={() => sprinklers.remove(viewedHead.id)}
+          onClose={() => setHeadPopup(null)}
+        />
+      )}
+
+      {!showSprinklers && notes.length > 0 && (
         <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden">
           <div className="px-5 pt-3 pb-1 text-[10px] font-mono uppercase tracking-widest text-mist">
             All Notes{isManager ? " — click Edit or Delete to manage" : ""}

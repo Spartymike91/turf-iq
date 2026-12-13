@@ -2598,3 +2598,33 @@ ALTER TABLE pest_applications ADD COLUMN IF NOT EXISTS mix_id UUID REFERENCES ap
 ALTER TABLE products ALTER COLUMN current_stock TYPE NUMERIC(12,4);
 ALTER TABLE fertilizer_applications ALTER COLUMN quantity_used TYPE NUMERIC(12,4);
 ALTER TABLE pest_applications ALTER COLUMN quantity_used TYPE NUMERIC(12,4);
+
+-- ============================================
+-- SPRINKLER HEADS (Course Map layer)
+-- ============================================
+-- One row per head: where it is, and free-form notes. Managers only.
+CREATE TABLE IF NOT EXISTS sprinkler_heads (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_id UUID REFERENCES courses(id) ON DELETE CASCADE NOT NULL,
+  lat NUMERIC(10,7) NOT NULL,
+  lng NUMERIC(10,7) NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_by UUID REFERENCES course_members(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sprinkler_heads_course ON sprinkler_heads (course_id, created_at);
+ALTER TABLE sprinkler_heads ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Managers can manage sprinkler heads" ON sprinkler_heads;
+CREATE POLICY "Managers can manage sprinkler heads"
+  ON sprinkler_heads FOR ALL
+  USING (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = sprinkler_heads.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant'))
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = sprinkler_heads.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant'))
+  );
+
+DROP POLICY IF EXISTS "Platform admins can view sprinkler_heads" ON sprinkler_heads;
+CREATE POLICY "Platform admins can view sprinkler_heads"
+  ON sprinkler_heads FOR SELECT USING (public.is_platform_admin());
