@@ -2556,3 +2556,45 @@ ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS series_id UUID;
 CREATE INDEX IF NOT EXISTS task_assignments_series ON task_assignments (series_id) WHERE series_id IS NOT NULL;
 ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS show_next BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE employees ADD COLUMN IF NOT EXISTS one_task_at_a_time BOOLEAN NOT NULL DEFAULT false;
+
+-- ============================================
+-- SAVED APPLICATION MIXES
+-- ============================================
+-- A named set of products and rates that fills the Log Application form.
+-- mix_id on a logged application gives each mix its count and cost to date.
+CREATE TABLE IF NOT EXISTS application_mixes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_id UUID REFERENCES courses(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL,
+  area_sqft NUMERIC,
+  lines JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (course_id, name)
+);
+ALTER TABLE application_mixes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Members can view application mixes" ON application_mixes;
+CREATE POLICY "Members can view application mixes"
+  ON application_mixes FOR SELECT USING (public.is_course_member(course_id));
+
+DROP POLICY IF EXISTS "Owners and supers can manage application mixes" ON application_mixes;
+CREATE POLICY "Owners and supers can manage application mixes"
+  ON application_mixes FOR ALL
+  USING (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = application_mixes.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent'))
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = application_mixes.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent'))
+  );
+
+DROP POLICY IF EXISTS "Platform admins can view application_mixes" ON application_mixes;
+CREATE POLICY "Platform admins can view application_mixes"
+  ON application_mixes FOR SELECT USING (public.is_platform_admin());
+
+ALTER TABLE fertilizer_applications ADD COLUMN IF NOT EXISTS mix_id UUID REFERENCES application_mixes(id) ON DELETE SET NULL;
+ALTER TABLE pest_applications ADD COLUMN IF NOT EXISTS mix_id UUID REFERENCES application_mixes(id) ON DELETE SET NULL;
+
+-- Four decimals, so a few ounces of a product stocked in gallons isn't rounded away.
+ALTER TABLE products ALTER COLUMN current_stock TYPE NUMERIC(12,4);
+ALTER TABLE fertilizer_applications ALTER COLUMN quantity_used TYPE NUMERIC(12,4);
+ALTER TABLE pest_applications ALTER COLUMN quantity_used TYPE NUMERIC(12,4);

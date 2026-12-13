@@ -10,6 +10,8 @@ import { recordApplicationExpense } from "@/lib/applicationExpenses";
 import { PRODUCT_CATEGORIES, CATEGORY_LABEL, CATEGORY_TO_BUDGET_NAME, type ProductCategory } from "@/lib/pestCategorization";
 import QuantityInput from "@/components/ui/QuantityInput";
 import CurrencyInput from "@/components/ui/CurrencyInput";
+import MixBar from "@/components/turf-health/MixBar";
+import { rateFactor, rateUnitsFor, type MixLine, type SavedMix } from "@/lib/mixes";
 
 interface Product {
   id: string;
@@ -32,18 +34,36 @@ const emptyLine = {
   cost: "",
   n_lbs_per_1000: "",
   rate_per_1000: "",
+  rate_unit: "",
   reapply_gdd: "",
+  cost_per_1000: "",
 };
 
 // Robert's ask: rate (from the product label, "X per 1000 sq ft") x area
 // actually being treated -> the product amount, instead of doing the
 // math by hand. Returns "" (not "0") when there's not enough to compute,
 // so callers can tell "no calculation happened" from "the result is zero."
-function quantityFromRate(rate: string, sqft: string): string {
+function quantityFromRate(rate: string, sqft: string, factor = 1): string {
   const r = parseFloat(rate);
   const s = parseFloat(sqft);
   if (Number.isNaN(r) || Number.isNaN(s) || s <= 0) return "";
-  return ((r / 1000) * s).toFixed(2);
+  return String(Number(((r / 1000) * s * factor).toFixed(4)));
+}
+
+// The rate unit in use on a line: what was picked, or the product's own unit.
+function factorFor(line: typeof emptyLine, products: Product[]): number {
+  const product = products.find((p) => p.id === line.productId);
+  return product ? rateFactor(line.rate_unit, product.unit) : 1;
+}
+
+// Recalculates one line's amount and cost for the area being treated.
+function scaledToArea(line: typeof emptyLine, products: Product[], sqft: string): typeof emptyLine {
+  let next = line;
+  const s = parseFloat(sqft);
+  if (next.cost_per_1000 && s > 0) next = { ...next, cost: ((Number(next.cost_per_1000) * s) / 1000).toFixed(2) };
+  if (!next.productId) return next;
+  const quantity = quantityFromRate(next.rate_per_1000, sqft, factorFor(next, products));
+  return quantity ? withRecomputedCost({ ...next, quantity_used: quantity }, products) : next;
 }
 
 // Same cost formula already used inline in updateLine, pulled out so the
@@ -85,6 +105,7 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mixId, setMixId] = useState("");
 
   useEffect(() => {
     async function load() {
@@ -130,15 +151,19 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
       prev.map((l, i) => {
         if (i !== index) return l;
         let next = { ...l, ...patch };
+        if ("cost" in patch) next.cost_per_1000 = "";
         if ("productId" in patch) {
+          next.rate_unit = "";
+          next.cost_per_1000 = "";
           const picked = products.find((p) => p.id === patch.productId);
           next.reapply_gdd = picked?.reapply_gdd != null ? String(picked.reapply_gdd) : "";
         }
-        if ("rate_per_1000" in patch) {
-          const calculated = quantityFromRate(next.rate_per_1000, header.area_sqft);
+        const rateChanged = "rate_per_1000" in patch || "rate_unit" in patch;
+        if (rateChanged && next.productId) {
+          const calculated = quantityFromRate(next.rate_per_1000, header.area_sqft, factorFor(next, products));
           if (calculated) next.quantity_used = calculated;
         }
-        if ("productId" in patch || "quantity_used" in patch || "rate_per_1000" in patch) {
+        if ("productId" in patch || "quantity_used" in patch || rateChanged) {
           next = withRecomputedCost(next, products);
         }
         return next;
@@ -151,14 +176,68 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
   // which only ever touches the one line being edited.
   function handleAreaSqftChange(value: string) {
     setHeader((prev) => ({ ...prev, area_sqft: value }));
-    setLines((prev) =>
-      prev.map((l) => {
-        if (!l.rate_per_1000) return l;
-        const calculated = quantityFromRate(l.rate_per_1000, value);
-        if (!calculated) return l;
-        return withRecomputedCost({ ...l, quantity_used: calculated }, products);
+    setLines((prev) => prev.map((l) => scaledToArea(l, products, value)));
+  }
+
+  // Fills the form from a saved mix, sized to the area already entered (or
+  // the mix's own area if none has been).
+  function loadMix(mix: SavedMix | null) {
+    setMixId(mix?.id ?? "");
+    setError(null);
+    if (!mix) {
+      setLines([{ ...emptyLine }]);
+      return;
+    }
+    const sqft = header.area_sqft || (mix.area_sqft ? String(mix.area_sqft) : "");
+    if (!header.area_sqft && sqft) setHeader((prev) => ({ ...prev, area_sqft: sqft }));
+    setLines(
+      mix.lines.map((saved) => {
+        const known = products.some((p) => p.id === saved.productId);
+        const line = {
+          ...emptyLine,
+          productId: known ? saved.productId : "",
+          // A product since removed from Inventory comes through by name.
+          customName: known ? "" : saved.customName || saved.productName,
+          category: saved.category as ProductCategory,
+          target: saved.target,
+          rei_hours: saved.rei_hours,
+          n_lbs_per_1000: saved.n_lbs_per_1000,
+          rate_per_1000: saved.rate_per_1000,
+          rate_unit: known ? saved.rate_unit : "",
+          reapply_gdd: saved.reapply_gdd,
+          quantity_used: known ? saved.quantity_used : "",
+          cost: saved.cost,
+          cost_per_1000: saved.cost_per_1000,
+        };
+        // Priced from Inventory as it stands today, not as it was when saved.
+        return withRecomputedCost(scaledToArea(line, products, sqft), products);
       })
     );
+  }
+
+  function linesForMix(): MixLine[] {
+    const sqft = parseFloat(header.area_sqft);
+    return lines
+      .filter((l) => l.productId || l.customName)
+      .map((l) => {
+        const product = products.find((p) => p.id === l.productId);
+        const derived = !l.rate_per_1000 && product && l.quantity_used && sqft > 0;
+        return {
+          productId: l.productId,
+          productName: product?.name ?? l.customName,
+          customName: l.customName,
+          category: resolveCategory(l, products),
+          target: l.target,
+          rei_hours: l.rei_hours,
+          n_lbs_per_1000: l.n_lbs_per_1000,
+          rate_per_1000: derived ? String(Number(((Number(l.quantity_used) * 1000) / sqft).toFixed(6))) : l.rate_per_1000,
+          rate_unit: derived ? "" : l.rate_unit,
+          reapply_gdd: l.reapply_gdd,
+          quantity_used: l.quantity_used,
+          cost: l.cost,
+          cost_per_1000: l.cost && sqft > 0 ? String((Number(l.cost) / sqft) * 1000) : l.cost_per_1000,
+        };
+      });
   }
 
   // Area picked changes -> auto-fill Area Sq Ft from Course Setup's stored
@@ -232,7 +311,8 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
           application_date: applicationDate,
           notes: header.notes || null,
           area_sqft: header.area_sqft ? parseFloat(header.area_sqft) : null,
-          rate_per_1000: line.rate_per_1000 ? parseFloat(line.rate_per_1000) : null,
+          rate_per_1000: line.rate_per_1000 ? Number((parseFloat(line.rate_per_1000) * factorFor(line, products)).toFixed(6)) : null,
+          ...(mixId ? { mix_id: mixId } : {}),
           reapply_gdd: line.reapply_gdd ? parseFloat(line.reapply_gdd) : null,
         }));
         const { data, error: insertError } = await supabase.from("fertilizer_applications").insert(rows).select();
@@ -264,7 +344,8 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
           quantity_used: product && line.quantity_used ? parseFloat(line.quantity_used) : null,
           notes: header.notes || null,
           area_sqft: header.area_sqft ? parseFloat(header.area_sqft) : null,
-          rate_per_1000: line.rate_per_1000 ? parseFloat(line.rate_per_1000) : null,
+          rate_per_1000: line.rate_per_1000 ? Number((parseFloat(line.rate_per_1000) * factorFor(line, products)).toFixed(6)) : null,
+          ...(mixId ? { mix_id: mixId } : {}),
           reapply_gdd: line.reapply_gdd ? parseFloat(line.reapply_gdd) : null,
         }));
         const { data, error: insertError } = await supabase.from("pest_applications").insert(rows).select();
@@ -326,6 +407,7 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
       setNotice(`Logged ${insertedRows.length} product${insertedRows.length === 1 ? "" : "s"} — ${summary}. Switch tabs to see it reflected.`);
       setHeader(emptyHeader);
       setLines([{ ...emptyLine }]);
+      setMixId("");
       setOpen(false);
       onLogged?.();
     } catch (err) {
@@ -350,6 +432,15 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
           >
             Import History
           </Link>
+          {!open && (
+            <button
+              onClick={() => setOpen(true)}
+              title="Log a saved mix, or build one and save it"
+              className="px-3.5 py-1.5 border-[1.5px] border-green-mid text-green-dark text-xs font-semibold rounded-lg hover:bg-green-pale transition-colors"
+            >
+              Custom Mix
+            </button>
+          )}
           <button
             onClick={() => setOpen((v) => !v)}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
@@ -368,6 +459,14 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
           {error && (
             <div className="bg-red/5 border-[1.5px] border-red/40 rounded-lg px-4 py-2 text-xs text-red">{error}</div>
           )}
+          <MixBar
+            courseId={courseId}
+            selectedId={mixId}
+            currentLines={linesForMix}
+            areaSqft={header.area_sqft}
+            onPick={loadMix}
+            onSelect={setMixId}
+          />
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wide">Area</label>
@@ -495,24 +594,40 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
                       className="w-24 px-2 py-1.5 border-[1.5px] border-rule rounded text-xs outline-none focus:border-green-mid"
                     />
                   )}
-                  {linkedProduct && header.area_sqft && (
+                  <div className="flex items-center gap-1">
                     <input
                       type="number"
-                      step="0.01"
+                      step="any"
                       min="0"
                       value={line.rate_per_1000}
                       onChange={(e) => updateLine(i, { rate_per_1000: e.target.value })}
-                      placeholder={`${linkedProduct.unit}/M`}
-                      title={`Rate from the product label, in ${linkedProduct.unit} per 1000 sq ft — calculates the amount below from Area Sq Ft`}
+                      placeholder="Rate /M"
+                      title="Rate from the product label, per 1000 sq ft — with Area Sq Ft it calculates the amount"
                       className="w-20 px-2 py-1.5 border-[1.5px] border-rule rounded text-xs outline-none focus:border-green-mid"
                     />
-                  )}
+                    {linkedProduct && rateUnitsFor(linkedProduct.unit).length > 1 ? (
+                      <select
+                        value={line.rate_unit || linkedProduct.unit}
+                        onChange={(e) => updateLine(i, { rate_unit: e.target.value })}
+                        className="px-1 py-1.5 border-[1.5px] border-rule rounded text-xs outline-none focus:border-green-mid"
+                        aria-label="Rate unit"
+                      >
+                        {rateUnitsFor(linkedProduct.unit).map((u) => (
+                          <option key={u} value={u}>
+                            {u}/M
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-[10px] text-mist">{linkedProduct ? `${linkedProduct.unit}/M` : "/M"}</span>
+                    )}
+                  </div>
                   {linkedProduct && (
                     <QuantityInput
                       value={line.quantity_used}
                       onChange={(v) => updateLine(i, { quantity_used: v })}
                       unit={linkedProduct.unit}
-                      title={`Deducted from stock (currently ${linkedProduct.current_stock} ${linkedProduct.unit})`}
+                      title={`Deducted from stock (currently ${Number(Number(linkedProduct.current_stock).toFixed(2))} ${linkedProduct.unit})`}
                       className="w-32"
                     />
                   )}
@@ -551,6 +666,11 @@ export default function LogApplicationForm({ onLogged }: { onLogged?: () => void
             >
               + Add Product
             </button>
+            {lines.some((l) => l.cost) && (
+              <div className="text-sm font-semibold text-green-dark">
+                Total cost per application: ${lines.reduce((sum, l) => sum + (Number(l.cost) || 0), 0).toFixed(2)}
+              </div>
+            )}
           </div>
 
           <button

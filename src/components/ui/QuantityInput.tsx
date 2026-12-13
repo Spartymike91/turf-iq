@@ -19,7 +19,7 @@ export default function QuantityInput({
     <div className={`relative ${className}`}>
       <input
         type="number"
-        step="0.01"
+        step="any"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Qty used"

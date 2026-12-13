@@ -251,7 +251,7 @@ export default function InventoryPage() {
           variant="amber"
           icon="📦"
           title={`${lowStock.length} product${lowStock.length === 1 ? "" : "s"} at or below reorder threshold`}
-          body={lowStock.map((p) => `${p.name} (${p.current_stock} ${p.unit} left)`).join(" · ")}
+          body={lowStock.map((p) => `${p.name} (${Number(Number(p.current_stock).toFixed(2))} ${p.unit} left)`).join(" · ")}
         />
       )}
 
@@ -331,7 +331,7 @@ export default function InventoryPage() {
               <label className="text-[11px] font-semibold uppercase tracking-wide">Starting Stock</label>
               <input
                 type="number"
-                step="0.01"
+                step="any"
                 value={addForm.current_stock}
                 onChange={(e) => setAddForm({ ...addForm, current_stock: e.target.value })}
                 placeholder="0"
@@ -440,7 +440,7 @@ export default function InventoryPage() {
                               />
                               <input
                                 type="number"
-                                step="0.01"
+                                step="any"
                                 value={editForm.current_stock}
                                 onChange={(e) => setEditForm({ ...editForm, current_stock: e.target.value })}
                                 className="w-20 px-2 py-1.5 border-[1.5px] border-rule rounded text-xs"
@@ -495,7 +495,7 @@ export default function InventoryPage() {
                           </td>
                           <td className="px-3 py-2.5">
                             <span className={`font-mono ${isLow ? "text-red font-semibold" : ""}`}>
-                              {p.current_stock}
+                              {Number(Number(p.current_stock).toFixed(2))}
                             </span>
                             {isLow && (
                               <span className="ml-1.5 text-[9px] font-bold bg-red/10 text-red px-1 py-0.5 rounded font-mono">
