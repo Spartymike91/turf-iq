@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import type { WeatherResult } from "@/lib/weather";
 import { getCrabgrassStatus } from "@/lib/pestModels";
+import { getPreEmergentStatuses, lastTargeting } from "@/lib/preEmergent";
 import { resolveGrassTypes } from "@/lib/grassTypes";
 import { isWeedApplication } from "@/lib/pestCategorization";
 import { printSection } from "@/lib/printSection";
@@ -116,6 +117,7 @@ export default function WeedSection() {
 
   const gdd = weather?.agronomics.gddSeasonToDate ?? null;
   const crabgrass = gdd != null ? getCrabgrassStatus(gdd) : null;
+  const preEmergent = weather?.soil ? getPreEmergentStatuses(weather.soil.daily, weather.soil.today) : [];
 
   return (
     <>
@@ -133,18 +135,51 @@ export default function WeedSection() {
         </div>
       )}
 
-      {crabgrass && (
-        <div
-          className={`bg-white border-[1.5px] rounded-lg p-3.5 ${crabgrass.elevated ? "border-amber" : "border-rule"}`}
-        >
-          <div className="flex items-center justify-between gap-1.5 mb-1.5">
-            <span className="text-[11px] font-semibold text-ink">Crabgrass</span>
-            <span className="text-[8px] font-bold px-1 py-0.5 rounded text-white font-mono bg-green-mid">MODEL</span>
-          </div>
-          <div className={`text-sm font-semibold mb-1 ${crabgrass.elevated ? "text-amber" : "text-green-mid"}`}>
-            {crabgrass.stage}
-          </div>
-          <div className="text-[11px] text-mist leading-relaxed">{crabgrass.detail}</div>
+      {(crabgrass || preEmergent.length > 0) && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {preEmergent.map((status) => {
+            const logged = lastTargeting(applications, status);
+            const elevated = status.action && !logged;
+            return (
+              <div
+                key={status.weed}
+                className={`bg-white border-[1.5px] rounded-lg p-3.5 ${elevated ? "border-amber" : "border-rule"}`}
+              >
+                <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                  <span className="text-[11px] font-semibold text-ink">{status.name} pre-emergent</span>
+                  <span className="text-[8px] font-bold px-1 py-0.5 rounded text-white font-mono bg-blue">SOIL TEMP</span>
+                </div>
+                <div className={`text-sm font-semibold mb-1 ${elevated ? "text-amber" : "text-green-mid"}`}>{status.stage}</div>
+                <div className="text-[11px] text-mist leading-relaxed">{status.detail}</div>
+                {logged && (
+                  <div className="text-[11px] text-green-dark font-semibold mt-1.5">
+                    ✓ Logged {new Date(logged.applied_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}:{" "}
+                    {logged.product}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {crabgrass && (
+            <div
+              className={`bg-white border-[1.5px] rounded-lg p-3.5 ${crabgrass.elevated ? "border-amber" : "border-rule"}`}
+            >
+              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                <span className="text-[11px] font-semibold text-ink">Crabgrass</span>
+                <span className="text-[8px] font-bold px-1 py-0.5 rounded text-white font-mono bg-green-mid">MODEL</span>
+              </div>
+              <div className={`text-sm font-semibold mb-1 ${crabgrass.elevated ? "text-amber" : "text-green-mid"}`}>
+                {crabgrass.stage}
+              </div>
+              <div className="text-[11px] text-mist leading-relaxed">{crabgrass.detail}</div>
+            </div>
+          )}
+        </div>
+      )}
+      {preEmergent.length > 0 && (
+        <div className="text-[11px] text-mist">
+          Soil temperatures are modeled estimates about 2 inches deep. Put the weed in <strong>Target</strong> when you log
+          a spray so it shows here. Check the label before using a product on greens or ahead of overseeding.
         </div>
       )}
 

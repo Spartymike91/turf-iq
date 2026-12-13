@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getWeatherForCourse, type WeatherResult } from "@/lib/weather";
+import { getPreEmergentStatuses, lastTargeting, type PreEmergentStatus } from "@/lib/preEmergent";
 import { getCrabgrassStatus, getWhiteGrubStatus, getAbwStatus, isCoolSeasonGrass } from "@/lib/pestModels";
 import { resolveGrassTypes } from "@/lib/grassTypes";
 import { getDueStatus } from "@/lib/equipmentModels";
@@ -38,6 +39,8 @@ interface DashboardData {
   pestApps: { applied_at: string; target: string | null; product: string }[];
   tasksToday: TaskToday[];
   equipmentIssues: EquipmentIssue[];
+  // Pre-emergent applications due now with nothing logged for them yet.
+  preEmergentDue: PreEmergentStatus[];
 }
 
 /**
@@ -108,7 +111,22 @@ export async function fetchDashboardData(
     }
   }
 
+  let preEmergentDue: PreEmergentStatus[] = [];
+  if (weather?.soil) {
+    const due = getPreEmergentStatuses(weather.soil.daily, weather.soil.today).filter((s) => s.action);
+    if (due.length > 0) {
+      const { data: seasonApps } = await supabase
+        .from("pest_applications")
+        .select("applied_at, target")
+        .eq("course_id", courseId)
+        .gte("applied_at", `${today.slice(0, 4)}-01-01`)
+        .not("target", "is", null);
+      preEmergentDue = due.filter((s) => !lastTargeting(seasonApps ?? [], s));
+    }
+  }
+
   return {
+    preEmergentDue,
     weather,
     pestApps: pestApps ?? [],
     tasksToday: tasksTodayRaw ?? [],
@@ -137,6 +155,11 @@ DISEASE RISK: Dollar Spot ${dollarSpot.probabilityPct.toFixed(1)}% (action thres
     if (isCoolSeasonGrass(resolveGrassTypes(course.grass_type_fairways, course.grass_type))) {
       const abw = getAbwStatus(gdd);
       pestLines.push(`Annual Bluegrass Weevil — ${abw.stage}.`);
+    }
+    if (weather.soil) {
+      for (const s of getPreEmergentStatuses(weather.soil.daily, weather.soil.today)) {
+        pestLines.push(`${s.name} pre-emergent — ${s.stage}${data.preEmergentDue.some((d) => d.weed === s.weed) ? " (nothing logged yet)" : ""}.`);
+      }
     }
     promptSections.push(pestLines.join(" "));
   } else {

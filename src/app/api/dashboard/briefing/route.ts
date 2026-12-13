@@ -35,12 +35,13 @@ export async function GET() {
     return NextResponse.json({ error: "Course not found." }, { status: 404 });
   }
 
-  const { weather, tasksToday, equipmentIssues } = await fetchDashboardData(supabase, courseId, course);
+  const { weather, tasksToday, equipmentIssues, preEmergentDue } = await fetchDashboardData(supabase, courseId, course);
 
   return NextResponse.json({
     weather,
     tasksToday,
     equipmentIssues,
+    preEmergentDue,
     generatedAt: new Date().toISOString(),
   });
 }

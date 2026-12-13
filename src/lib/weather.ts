@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SoilDay } from "@/lib/preEmergent";
 
 const NWS_USER_AGENT = "Turf360 Golf Course Management (https://turfiq.app, support@turfiq.app)";
 
@@ -102,6 +103,8 @@ export interface WeatherResult {
       inFallWindow: boolean;
     };
   };
+  // Daily average soil temperature, two weeks back and two weeks ahead.
+  soil?: { today: string; daily: SoilDay[] };
   updatedAt: string;
 }
 
@@ -523,8 +526,11 @@ function sumWeeklyRainfallIn(grid: {
  * infection already happened last fall). Requires the 5-day trailing average
  * to be warmer than the last 24h average too, i.e. actually cooling.
  */
-async function fetchSoilTemp(lat: number, lon: number): Promise<{ soilTempF: number | null; inFallWindow: boolean }> {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=soil_temperature_6cm&temperature_unit=fahrenheit&timezone=auto&past_days=14&forecast_days=1`;
+async function fetchSoilTemp(
+  lat: number,
+  lon: number
+): Promise<{ soilTempF: number | null; inFallWindow: boolean; soil?: { today: string; daily: SoilDay[] } }> {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=soil_temperature_6cm&temperature_unit=fahrenheit&timezone=auto&past_days=14&forecast_days=14`;
   const res = await fetch(url);
   if (!res.ok) return { soilTempF: null, inFallWindow: false };
   const data = await res.json();
@@ -550,9 +556,26 @@ async function fetchSoilTemp(lat: number, lon: number): Promise<{ soilTempF: num
   const avg5d = averageOverLast(24 * 5);
   const cooling = avg24h != null && avg5d != null && avg5d > avg24h;
 
+  // Times come back in the course's own zone, so the date is the first 10 characters.
+  const byDate = new Map<string, number[]>();
+  times.forEach((time, i) => {
+    const value = values[i];
+    if (value == null) return;
+    const date = time.slice(0, 10);
+    byDate.set(date, [...(byDate.get(date) ?? []), value]);
+  });
+  const soil = {
+    today: new Date(nowMs + Number(data?.utc_offset_seconds ?? 0) * 1000).toISOString().slice(0, 10),
+    daily: Array.from(byDate, ([date, temps]) => ({
+      date,
+      avgF: Math.round((temps.reduce((sum, t) => sum + t, 0) / temps.length) * 10) / 10,
+    })),
+  };
+
   return {
     soilTempF: Math.round(soilTempF * 10) / 10,
     inFallWindow: soilTempF >= 50 && soilTempF <= 70 && cooling,
+    soil,
   };
 }
 
@@ -1041,7 +1064,7 @@ async function fetchFreshWeather(
       elevated: computeFusariumPatchRisk(diseaseSeries, nowMs + hoursAhead * 60 * 60 * 1000).elevated,
     })),
   };
-  const springDeadSpot = soilTemp;
+  const springDeadSpot = { soilTempF: soilTemp.soilTempF, inFallWindow: soilTemp.inFallWindow };
 
   const todayStr = now.toISOString().slice(0, 10);
   await supabase
@@ -1148,6 +1171,7 @@ async function fetchFreshWeather(
       fusariumPatch,
       springDeadSpot,
     },
+    soil: soilTemp.soil,
     updatedAt: now.toISOString(),
   };
 }

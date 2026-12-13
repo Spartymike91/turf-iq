@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { resolveCourseIdServer } from "@/lib/supabase/course-context.server";
 import { getWeatherForCourse } from "@/lib/weather";
+import { getPreEmergentStatuses } from "@/lib/preEmergent";
 import { getCrabgrassStatus, getWhiteGrubStatus, getAbwStatus, isCoolSeasonGrass } from "@/lib/pestModels";
 import { resolveGrassTypes } from "@/lib/grassTypes";
 import { getDueStatus } from "@/lib/equipmentModels";
@@ -79,6 +80,11 @@ async function buildSystemPrompt(
         `- Crabgrass (Purdue/Michigan State/UW-Madison validated 200 GDD50 threshold): ${crabgrass.stage} — ${crabgrass.detail}`,
         `- White Grub (industry guidance range, not primary-extension-sourced): ${whiteGrub.stage} — ${whiteGrub.detail}`,
       ];
+      if (weather.soil) {
+        for (const s of getPreEmergentStatuses(weather.soil.daily, weather.soil.today)) {
+          pestLines.push(`- ${s.name} pre-emergent (soil-temperature based): ${s.stage} — ${s.detail}`);
+        }
+      }
       if (isCoolSeasonGrass(fairways)) {
         const abw = getAbwStatus(gdd);
         pestLines.push(`- Annual Bluegrass Weevil: ${abw.stage} — ${abw.detail}`);
