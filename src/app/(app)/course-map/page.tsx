@@ -61,10 +61,15 @@ export default function CourseMapPage() {
 
   const isManager = myRole === "owner" || myRole === "superintendent" || myRole === "assistant";
 
+  // Platform admins can read sprinkler heads (RLS) but never change them,
+  // so in Admin View they get the layer without any editing controls.
+  const [isAdminView, setIsAdminView] = useState(false);
+  const canSeeSprinklers = isManager || isAdminView;
+
   const [layer, setLayer] = useState<"notes" | "sprinklers">("notes");
   const [editingHeads, setEditingHeads] = useState(false);
   const [headPopup, setHeadPopup] = useState<{ id: string; x: number; y: number } | null>(null);
-  const showSprinklers = isManager && layer === "sprinklers";
+  const showSprinklers = canSeeSprinklers && layer === "sprinklers";
   const sprinklers = useSprinklers(courseId, myMemberId, showSprinklers);
   const viewedHead = headPopup ? sprinklers.heads.find((h) => h.id === headPopup.id) : undefined;
 
@@ -104,6 +109,7 @@ export default function CourseMapPage() {
         return;
       }
       setCourseId(context.courseId);
+      setIsAdminView(context.isAdminView);
 
       const [{ data: course }, { data: membership }, { data: memberRows }, { data: noteRows }] = await Promise.all([
         supabase.from("courses").select("address, latitude, longitude").eq("id", context.courseId).single(),
@@ -383,7 +389,9 @@ export default function CourseMapPage() {
             {showSprinklers
               ? editingHeads
                 ? "Tap the map to add a head. Drag a head to move it. Tap a head for its note."
-                : "Tap a head to read or add a note."
+                : isManager
+                  ? "Tap a head to read or add a note."
+                  : "Tap a head to read its note."
               : drawMode
               ? "Click the map to trace a zone — use Finish Shape or Cancel above when done."
               : isManager
@@ -391,7 +399,7 @@ export default function CourseMapPage() {
                 : "Click a pin to read its note."}
           </div>
         </div>
-        {isManager && !drawMode && (
+        {canSeeSprinklers && !drawMode && (
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex border-[1.5px] border-rule rounded-lg overflow-hidden text-sm font-semibold">
               {(["notes", "sprinklers"] as const).map((value) => (
@@ -405,7 +413,7 @@ export default function CourseMapPage() {
                 </button>
               ))}
             </div>
-            {!showSprinklers ? (
+            {!isManager ? null : !showSprinklers ? (
               <button
                 type="button"
                 onClick={handleStartDrawing}
@@ -468,6 +476,7 @@ export default function CourseMapPage() {
         <SprinklerPopup
           key={viewedHead.id}
           head={viewedHead}
+          readOnly={!isManager}
           style={{
             left: Math.max(8, Math.min(headPopup.x + 10, window.innerWidth - 270)),
             top: Math.max(8, Math.min(headPopup.y + 10, window.innerHeight - 220)),

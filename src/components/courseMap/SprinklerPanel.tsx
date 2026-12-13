@@ -101,12 +101,14 @@ export function useSprinklers(courseId: string | null, memberId: string | null, 
 // The note box that opens on a head.
 export function SprinklerPopup({
   head,
+  readOnly,
   style,
   onSave,
   onDelete,
   onClose,
 }: {
   head: SprinklerHead;
+  readOnly?: boolean;
   style: { top: number; left: number };
   onSave: (note: string) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
@@ -120,6 +122,18 @@ export function SprinklerPopup({
     const ok = await action();
     setBusy(false);
     if (ok) onClose();
+  }
+
+  if (readOnly) {
+    return (
+      <div data-sprinkler-popup className="fixed z-[1500] bg-white border-[1.5px] border-rule rounded-lg shadow-lg p-3 w-64" style={style}>
+        <div className="text-[10px] font-mono uppercase tracking-widest text-mist mb-2">Sprinkler head</div>
+        <div className="text-sm text-ink whitespace-pre-wrap mb-2">{head.note || "No note."}</div>
+        <button type="button" onClick={onClose} className="text-xs text-mist font-semibold hover:text-ink">
+          Close
+        </button>
+      </div>
+    );
   }
 
   return (
