@@ -26,7 +26,7 @@ interface NoteRow extends CourseMapNote {
 
 interface MemberRef {
   id: string;
-  full_name: string | null;
+  name: string;
 }
 
 type Popup =
@@ -108,7 +108,7 @@ export default function CourseMapPage() {
       const [{ data: course }, { data: membership }, { data: memberRows }, { data: noteRows }] = await Promise.all([
         supabase.from("courses").select("address, latitude, longitude").eq("id", context.courseId).single(),
         supabase.from("course_members").select("id, role").eq("user_id", user.id).eq("course_id", context.courseId).maybeSingle(),
-        supabase.from("course_members").select("id, full_name").eq("course_id", context.courseId),
+        supabase.from("course_members").select("id, user_id").eq("course_id", context.courseId),
         supabase
           .from("course_map_notes")
           .select("id, lat, lng, category, note, shape_points, created_by, created_at")
@@ -118,13 +118,26 @@ export default function CourseMapPage() {
 
       setMyRole(membership?.role ?? null);
       setMyMemberId(membership?.id ?? null);
-      setMembers(memberRows ?? []);
       setNotes((noteRows ?? []) as NoteRow[]);
       if (course?.address && course.latitude != null && course.longitude != null) {
         setCourseAddress(course.address);
         setCenter({ lat: course.latitude, lng: course.longitude });
       }
       setChecking(false);
+
+      // Names live on profiles, and course_members has no FK to it, so they
+      // can't be embedded — look them up by user_id. Done after the map is
+      // shown since only a note's author line needs them.
+      const userIds = (memberRows ?? []).map((m) => m.user_id);
+      if (userIds.length === 0) return;
+      const { data: profiles } = await supabase.from("profiles").select("id, full_name, email").in("id", userIds);
+      const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+      setMembers(
+        (memberRows ?? []).map((m) => {
+          const p = profileById.get(m.user_id);
+          return { id: m.id, name: p?.full_name || p?.email || "Team member" };
+        })
+      );
     }
     load();
   }, []);
@@ -153,7 +166,7 @@ export default function CourseMapPage() {
 
   function authorFor(memberId: string | null): string {
     if (!memberId) return "Team member";
-    return members.find((m) => m.id === memberId)?.full_name ?? "Team member";
+    return members.find((m) => m.id === memberId)?.name ?? "Team member";
   }
 
   async function handleSaveAddress(e: React.FormEvent) {
