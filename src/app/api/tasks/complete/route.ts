@@ -166,7 +166,32 @@ export async function POST(request: NextRequest) {
     ? await logEquipmentService(adminClient, courseId, updated)
     : null;
 
+  if (assignment.repair_id) {
+    await finishRepair(adminClient, courseId, assignment.repair_id, actualMinutes);
+  }
+
   return NextResponse.json({ assignment: updated, laborExpense, materialsExpense, maintenanceLog });
+}
+
+// A task made from a repair marks it done with the time worked. A repair that
+// was already marked fixed keeps what was entered. Never fails the completion.
+async function finishRepair(
+  adminClient: ReturnType<typeof createAdminClient>,
+  courseId: string,
+  repairId: string,
+  actualMinutes: number | null
+) {
+  const { error } = await adminClient
+    .from("equipment_repairs")
+    .update({
+      status: "done",
+      completed_on: localToday(),
+      minutes_spent: actualMinutes != null ? Math.round(actualMinutes) : null,
+    })
+    .eq("id", repairId)
+    .eq("course_id", courseId)
+    .eq("status", "open");
+  if (error) console.error("equipment repair completion error:", error);
 }
 
 // A task made from an equipment schedule item ("Assign" on the Equipment

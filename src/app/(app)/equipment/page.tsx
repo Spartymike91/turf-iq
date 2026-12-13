@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, useEffect, useMemo } from "react";
+import RepairsSection from "@/components/equipment/RepairsSection";
 import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import AlertBanner from "@/components/ui/AlertBanner";
@@ -1039,6 +1040,13 @@ export default function EquipmentPage() {
               </div>
             )}
           </div>
+
+          <RepairsSection
+            key={selectedEquipment.id}
+            courseId={courseId}
+            equipment={selectedEquipment}
+            employees={employees}
+          />
 
           <div className="p-5 border-t border-rule">
             <div className="flex items-center justify-between mb-3">

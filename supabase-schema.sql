@@ -2501,3 +2501,47 @@ ALTER POLICY "Owners and supers can update task templates" ON task_templates
   USING (EXISTS (SELECT 1 FROM course_members WHERE course_id = task_templates.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant')));
 ALTER POLICY "Owners and supers can delete task templates" ON task_templates
   USING (EXISTS (SELECT 1 FROM course_members WHERE course_id = task_templates.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant')));
+
+-- ============================================
+-- ONE-OFF EQUIPMENT REPAIRS
+-- ============================================
+-- A breakdown ("hydraulic hose leaking"), as opposed to the repeating
+-- preventive-maintenance schedule. Holds what was wrong, what was done, how
+-- long it took and what it cost. "Assign" makes a task that points back here,
+-- and finishing that task marks the repair done with the time worked.
+CREATE TABLE IF NOT EXISTS equipment_repairs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  equipment_id UUID NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  work_done TEXT,
+  minutes_spent INTEGER CHECK (minutes_spent >= 0),
+  cost NUMERIC(10,2) CHECK (cost >= 0),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+  completed_on DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE equipment_repairs ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON equipment_repairs TO authenticated;
+GRANT ALL ON equipment_repairs TO service_role;
+
+DROP POLICY IF EXISTS "Members can view equipment repairs" ON equipment_repairs;
+CREATE POLICY "Members can view equipment repairs"
+  ON equipment_repairs FOR SELECT USING (public.is_course_member(course_id));
+
+DROP POLICY IF EXISTS "Managers can manage equipment repairs" ON equipment_repairs;
+CREATE POLICY "Managers can manage equipment repairs"
+  ON equipment_repairs FOR ALL
+  USING (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = equipment_repairs.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant', 'equipment_manager'))
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM course_members WHERE course_id = equipment_repairs.course_id AND user_id = auth.uid() AND role IN ('owner', 'superintendent', 'assistant', 'equipment_manager'))
+    AND EXISTS (SELECT 1 FROM equipment e WHERE e.id = equipment_repairs.equipment_id AND e.course_id = equipment_repairs.course_id)
+  );
+
+DROP POLICY IF EXISTS "Platform admins can view equipment_repairs" ON equipment_repairs;
+CREATE POLICY "Platform admins can view equipment_repairs"
+  ON equipment_repairs FOR SELECT USING (public.is_platform_admin());
+
+ALTER TABLE task_assignments ADD COLUMN IF NOT EXISTS repair_id UUID REFERENCES equipment_repairs(id) ON DELETE SET NULL;
