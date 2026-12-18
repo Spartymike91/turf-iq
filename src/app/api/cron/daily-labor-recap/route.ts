@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { purgeOldErrorLogs } from "@/lib/purgeErrorLogs";
 
 const NON_BILLABLE_CATEGORY = "Non-Billable Labor";
 
@@ -47,6 +48,10 @@ export async function GET(request: NextRequest) {
   }
 
   const adminClient = createAdminClient();
+
+  // Piggybacks on this daily job (both Vercel cron slots are taken). It never
+  // stops the recap if it fails.
+  await purgeOldErrorLogs(adminClient);
   const { start, end, dateStr } = targetDayRange();
   const fiscalYear = start.getFullYear();
 
