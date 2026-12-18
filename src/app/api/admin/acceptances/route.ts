@@ -13,6 +13,7 @@ const COLUMNS = [
   "role",
   "terms_version",
   "privacy_version",
+  "checkbox_wording",
   "source",
   "ip_address",
   "user_agent",

@@ -9,4 +9,9 @@ export const PRIVACY_VERSION = "2026-07-29";
 // are posted, so nobody is asked to accept the drafts.
 export const ASK_EXISTING_USERS = false;
 
+// The sentence next to the agreement checkbox, worded by the attorneys. It is
+// shown on screen and saved with each acceptance, so change it only here.
+export const AGREEMENT_WORDING =
+  "By checking this box, I acknowledge that I have read and agree to the Terms of Service and that I have read the Privacy Policy.";
+
 export type AcceptanceSource = "signup" | "invite" | "prompt";

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PRIVACY_VERSION, TERMS_VERSION, type AcceptanceSource } from "@/lib/legal";
+import { AGREEMENT_WORDING, PRIVACY_VERSION, TERMS_VERSION, type AcceptanceSource } from "@/lib/legal";
 
 const SOURCES: AcceptanceSource[] = ["signup", "invite", "prompt"];
 
@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
       role: first?.role ?? null,
       terms_version: TERMS_VERSION,
       privacy_version: PRIVACY_VERSION,
+      checkbox_wording: AGREEMENT_WORDING,
       source: body.source,
       ip_address: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null,
       user_agent: request.headers.get("user-agent"),

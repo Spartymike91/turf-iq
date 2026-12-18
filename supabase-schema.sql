@@ -2668,3 +2668,9 @@ CREATE TRIGGER remember_former_member
 ALTER TABLE chat_threads DROP CONSTRAINT IF EXISTS chat_threads_participant_1_id_fkey;
 ALTER TABLE chat_threads DROP CONSTRAINT IF EXISTS chat_threads_participant_2_id_fkey;
 ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_sender_id_fkey;
+
+-- The exact checkbox sentence each person agreed to (attorneys' request).
+-- Records made before this column existed were all shown the same sentence.
+ALTER TABLE terms_acceptances ADD COLUMN IF NOT EXISTS checkbox_wording TEXT;
+UPDATE terms_acceptances SET checkbox_wording = 'I agree to the Terms of Service and Privacy Policy.'
+  WHERE checkbox_wording IS NULL;
