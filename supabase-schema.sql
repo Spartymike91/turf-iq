@@ -2674,3 +2674,21 @@ ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_sender_id_fkey
 ALTER TABLE terms_acceptances ADD COLUMN IF NOT EXISTS checkbox_wording TEXT;
 UPDATE terms_acceptances SET checkbox_wording = 'I agree to the Terms of Service and Privacy Policy.'
   WHERE checkbox_wording IS NULL;
+
+-- Acceptance records are evidence (attorneys' advice): they can be added and
+-- read, never changed or deleted. Removing one after the retention period
+-- means deliberately dropping these triggers first.
+CREATE OR REPLACE FUNCTION public.block_acceptance_changes()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Terms acceptance records cannot be changed or deleted.';
+END $$;
+DROP TRIGGER IF EXISTS terms_acceptances_no_change ON terms_acceptances;
+CREATE TRIGGER terms_acceptances_no_change
+  BEFORE UPDATE OR DELETE ON terms_acceptances
+  FOR EACH ROW EXECUTE FUNCTION public.block_acceptance_changes();
+DROP TRIGGER IF EXISTS terms_acceptances_no_truncate ON terms_acceptances;
+CREATE TRIGGER terms_acceptances_no_truncate
+  BEFORE TRUNCATE ON terms_acceptances
+  FOR EACH STATEMENT EXECUTE FUNCTION public.block_acceptance_changes();
+REVOKE UPDATE, DELETE, TRUNCATE ON terms_acceptances FROM anon, authenticated, service_role;
