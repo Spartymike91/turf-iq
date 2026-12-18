@@ -1,5 +1,5 @@
 -- ============================================
--- TURF IQ — Supabase Database Schema
+-- TURF360 — Supabase Database Schema
 -- ============================================
 -- Run this in your Supabase SQL Editor:
 -- 1. Go to https://supabase.com/dashboard
@@ -2628,3 +2628,43 @@ CREATE POLICY "Managers can manage sprinkler heads"
 DROP POLICY IF EXISTS "Platform admins can view sprinkler_heads" ON sprinkler_heads;
 CREATE POLICY "Platform admins can view sprinkler_heads"
   ON sprinkler_heads FOR SELECT USING (public.is_platform_admin());
+
+-- ============================================
+-- KEEP CHAT MESSAGES WHEN A MEMBER IS REMOVED
+-- ============================================
+-- Terms of Service: one-on-one messages are kept, not deleted, when a user is
+-- removed. The participant and sender ids stay as they were (no foreign key
+-- to course_members), and the person's name is saved so the history still
+-- says who wrote what. Everything still goes when the course itself is deleted.
+CREATE TABLE IF NOT EXISTS former_members (
+  id UUID PRIMARY KEY, -- the removed course_members.id
+  course_id UUID REFERENCES courses(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL,
+  removed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE former_members ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Members can view former members" ON former_members;
+CREATE POLICY "Members can view former members"
+  ON former_members FOR SELECT USING (public.is_course_member(course_id) OR public.is_platform_admin());
+
+CREATE OR REPLACE FUNCTION public.remember_former_member()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  -- Skipped when the whole course is being deleted.
+  IF EXISTS (SELECT 1 FROM courses WHERE id = OLD.course_id) THEN
+    INSERT INTO former_members (id, course_id, name)
+    VALUES (OLD.id, OLD.course_id, COALESCE(
+      (SELECT COALESCE(NULLIF(full_name, ''), email) FROM profiles WHERE id = OLD.user_id),
+      'Former teammate'))
+    ON CONFLICT (id) DO NOTHING;
+  END IF;
+  RETURN OLD;
+END $$;
+DROP TRIGGER IF EXISTS remember_former_member ON course_members;
+CREATE TRIGGER remember_former_member
+  AFTER DELETE ON course_members
+  FOR EACH ROW EXECUTE FUNCTION public.remember_former_member();
+
+ALTER TABLE chat_threads DROP CONSTRAINT IF EXISTS chat_threads_participant_1_id_fkey;
+ALTER TABLE chat_threads DROP CONSTRAINT IF EXISTS chat_threads_participant_2_id_fkey;
+ALTER TABLE chat_messages DROP CONSTRAINT IF EXISTS chat_messages_sender_id_fkey;

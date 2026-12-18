@@ -33,6 +33,9 @@ export default function ChatPage() {
   const [courseId, setCourseId] = useState<string | null>(null);
   const [myCourseMemberId, setMyCourseMemberId] = useState<string | null>(null);
   const [roster, setRoster] = useState<Roster[]>([]);
+  const [formerNames, setFormerNames] = useState<Record<string, string>>({});
+  // One-on-one conversations with people who have since been removed.
+  const [formerDms, setFormerDms] = useState<{ threadId: string; name: string }[]>([]);
   const [adminThreads, setAdminThreads] = useState<AdminThread[]>([]);
   const [generalThreadId, setGeneralThreadId] = useState<string | null>(null);
   const [dmThreadByMember, setDmThreadByMember] = useState<Record<string, string>>({});
@@ -65,6 +68,12 @@ export default function ChatPage() {
           : supabase.from("course_members").select("id").eq("user_id", user.id).eq("course_id", context.courseId).single(),
         supabase.from("course_members").select("id, user_id").eq("course_id", context.courseId),
       ]);
+      const { data: formerRows } = await supabase
+        .from("former_members")
+        .select("id, name")
+        .eq("course_id", context.courseId);
+      const formerById: Record<string, string> = Object.fromEntries((formerRows ?? []).map((f) => [f.id, `${f.name} (removed)`]));
+      setFormerNames(formerById);
       setMyCourseMemberId(membership?.id ?? null);
 
       const userIds = (members ?? []).map((m) => m.user_id);
@@ -72,12 +81,13 @@ export default function ChatPage() {
         ? await supabase.from("profiles").select("id, email, full_name").in("id", userIds)
         : { data: [] };
       const profileByUserId = new Map((profiles ?? []).map((p) => [p.id, p]));
-      const nameById = new Map(
-        (members ?? []).map((m) => {
+      const nameById = new Map<string, string>([
+        ...Object.entries(formerById),
+        ...(members ?? []).map((m): [string, string] => {
           const p = profileByUserId.get(m.user_id);
           return [m.id, p?.full_name || p?.email || "Teammate"];
-        })
-      );
+        }),
+      ]);
       const rosterList: Roster[] = (members ?? [])
         .filter((m) => m.id !== membership?.id)
         .map((m) => ({ courseMemberId: m.id, name: nameById.get(m.id) ?? "Teammate" }))
@@ -111,6 +121,19 @@ export default function ChatPage() {
         setChecking(false);
         return;
       }
+
+      const { data: dmRows } = await supabase
+        .from("chat_threads")
+        .select("id, participant_1_id, participant_2_id")
+        .eq("course_id", context.courseId)
+        .eq("kind", "dm")
+        .not("last_message_at", "is", null);
+      setFormerDms(
+        (dmRows ?? []).flatMap((t) => {
+          const other = t.participant_1_id === membership?.id ? t.participant_2_id : t.participant_1_id;
+          return formerById[other] ? [{ threadId: t.id, name: formerById[other] }] : [];
+        })
+      );
 
       const res = await fetch("/api/team-chat/threads", {
         method: "POST",
@@ -238,8 +261,10 @@ export default function ChatPage() {
 
   function nameFor(senderId: string | null) {
     if (senderId === myCourseMemberId) return "You";
-    return roster.find((r) => r.courseMemberId === senderId)?.name ?? "Teammate";
+    return roster.find((r) => r.courseMemberId === senderId)?.name ?? formerNames[senderId ?? ""] ?? "Teammate";
   }
+
+  const isFormerThread = formerDms.some((t) => t.threadId === activeThreadId);
 
   if (checking) {
     return (
@@ -317,6 +342,24 @@ export default function ChatPage() {
                   </button>
                 ))}
                 {roster.length === 0 && <div className="px-3.5 py-2 text-xs text-mist">No other teammates yet.</div>}
+                {formerDms.length > 0 && (
+                  <div className="px-3.5 pt-3 pb-1 text-[10px] font-mono uppercase tracking-widest text-mist">Former teammates</div>
+                )}
+                {formerDms.map((t) => (
+                  <button
+                    key={t.threadId}
+                    onClick={() => {
+                      setError(null);
+                      setActiveThreadId(t.threadId);
+                      setActiveLabel(t.name);
+                    }}
+                    className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${
+                      activeThreadId === t.threadId ? "bg-green-pale text-green-mid font-semibold" : "text-mist hover:bg-chalk"
+                    }`}
+                  >
+                    {t.name}
+                  </button>
+                ))}
               </div>
             </>
           )}
@@ -342,9 +385,11 @@ export default function ChatPage() {
             <div ref={messagesEndRef} />
           </div>
           {error && <div className="px-4 pb-1 text-xs text-red">{error}</div>}
-          {isAdminView ? (
+          {isAdminView || isFormerThread ? (
             <div className="px-4 py-3 border-t-[1.5px] border-rule text-xs text-mist">
-              Log in as a real course member to send messages.
+              {isAdminView
+                ? "Log in as a real course member to send messages."
+                : "This person is no longer on the team. The conversation is kept, but you can't send new messages."}
             </div>
           ) : (
             <form onSubmit={handleSend} className="flex items-end gap-2 p-3 border-t-[1.5px] border-rule">

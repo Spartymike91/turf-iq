@@ -124,6 +124,7 @@ export async function buildCourseExport(
     sprinklerHeads,
     dailyLogNotes,
     chatThreads,
+    formerMembers,
     monthlyReports,
   ] = await Promise.all([
     supabase.from("courses").select("*").eq("id", courseId).single(),
@@ -153,6 +154,7 @@ export async function buildCourseExport(
     table("sprinkler_heads"),
     table("daily_log_notes"),
     table("chat_threads"),
+    table("former_members"),
     table("monthly_reports"),
   ]);
   if (courseResult.error) throw new Error(`Export failed reading courses: ${courseResult.error.message}`);
@@ -185,7 +187,10 @@ export async function buildCourseExport(
 
   const userNames = nameMap(profiles, (p) => p.full_name || p.email);
   const profileById = new Map(profiles.map((p) => [p.id as string, p]));
-  const memberNames = nameMap(members, (m) => userNames.get(m.user_id as string));
+  const memberNames = new Map([
+    ...nameMap(formerMembers, (f) => f.name),
+    ...nameMap(members, (m) => userNames.get(m.user_id as string)),
+  ]);
   const employeeNames = nameMap(employees, (e) => e.name);
   const productNames = nameMap(products, (p) => p.name);
   const equipmentNames = nameMap(equipment, (e) => e.name);

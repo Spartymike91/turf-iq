@@ -54,6 +54,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "You're not part of this conversation." }, { status: 403 });
   }
 
+  if (thread.kind === "dm") {
+    const { count } = await adminClient
+      .from("course_members")
+      .select("id", { count: "exact", head: true })
+      .in("id", [thread.participant_1_id, thread.participant_2_id]);
+    if (count !== 2) {
+      return NextResponse.json({ error: "That person is no longer on the team." }, { status: 409 });
+    }
+  }
+
   const { data: message, error: insertError } = await adminClient
     .from("chat_messages")
     .insert({ thread_id: threadId, course_id: courseId, sender_id: membership.id, body: trimmed })
