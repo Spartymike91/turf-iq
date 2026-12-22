@@ -222,6 +222,44 @@ function dedupeToHourly(obsHistory: Array<{ properties: NwsObservationProps }>) 
   return Array.from(byHour.values());
 }
 
+// A station's "latest" report is often a partial special report with the
+// temperature, humidity or wind left blank (some stations file several an
+// hour). Fill each blank field from the newest report in the last 2 hours
+// that has it, so "current conditions" never falls back to the day's high.
+const CURRENT_OBS_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+function fillCurrentObservation(
+  latest: NwsObservationProps,
+  history: Array<{ properties: NwsObservationProps }>
+): NwsObservationProps {
+  const cutoff = Date.now() - CURRENT_OBS_MAX_AGE_MS;
+  const recent = history
+    .map((f) => f.properties)
+    .filter((p) => p?.timestamp && new Date(p.timestamp).getTime() >= cutoff)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const pick = (key: "temperature" | "dewpoint" | "relativeHumidity" | "windSpeed" | "windDirection") =>
+    latest[key]?.value != null ? latest[key] : recent.find((p) => p[key]?.value != null)?.[key] ?? latest[key];
+  return {
+    ...latest,
+    temperature: pick("temperature"),
+    dewpoint: pick("dewpoint"),
+    relativeHumidity: pick("relativeHumidity"),
+    windSpeed: pick("windSpeed"),
+    windDirection: pick("windDirection"),
+    textDescription: latest.textDescription || recent.find((p) => p.textDescription)?.textDescription || null,
+  };
+}
+
+// Forecast temperature for the hour we're in — the fallback when the station
+// has no usable reading at all.
+function currentHourForecastF(periods: NwsHourlyForecastPeriod[], nowMs: number): number | null {
+  const hourMs = 60 * 60 * 1000;
+  const p = periods.find((x) => {
+    const t = new Date(x.startTime).getTime();
+    return t <= nowMs && nowMs < t + hourMs;
+  });
+  return p ? p.temperature : null;
+}
+
 async function fetchNwsWeather(lat: number, lon: number) {
   const points = await nwsFetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
   const { forecast, forecastHourly, forecastGridData, observationStations } = points.properties;
@@ -248,7 +286,7 @@ async function fetchNwsWeather(lat: number, lon: number) {
     grid: gridData.properties as {
       quantitativePrecipitation?: { values: Array<{ validTime: string; value: number | null }> };
     },
-    latestObs: latestObs.properties as NwsObservationProps,
+    latestObs: fillCurrentObservation(latestObs.properties as NwsObservationProps, rawObsHistory),
     obsHistory: dedupeToHourly(rawObsHistory) as Array<{ properties: NwsObservationProps }>,
   };
 }
@@ -1143,7 +1181,10 @@ async function fetchFreshWeather(
   return {
     location: { city: course.city, state: course.state, lat, lon },
     current: {
-      tempF: tempC != null ? Math.round(cToF(tempC)) : today.hiF,
+      tempF:
+        tempC != null
+          ? Math.round(cToF(tempC))
+          : currentHourForecastF(hourlyForecastPeriods, Date.now()) ?? today.hiF,
       description: latestObs.textDescription || "—",
       humidity,
       windSpeed: windKmh != null ? Math.round(kmhToMph(windKmh)) : null,
