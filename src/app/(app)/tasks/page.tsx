@@ -146,7 +146,7 @@ export default function TasksDashboardPage() {
           <div className="text-[11px] text-white/45">active right now</div>
         </div>
         <div className="text-center">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-white/45 mb-2">Clocked In</div>
+          <div className="text-[10px] font-mono uppercase tracking-wider text-white/45 mb-2">Day Started</div>
           <div className="font-serif text-[34px] text-white leading-none mb-1">{clockedIn}</div>
           <div className="text-[11px] text-white/45">of {activeEmployees.length} active staff</div>
         </div>
@@ -180,11 +180,11 @@ export default function TasksDashboardPage() {
           label="Hours Today"
           value={hoursToday_.toFixed(1)}
           unit="h"
-          sub={ratesVisible ? `Est. labor cost $${laborCostToday.toFixed(0)}` : "Unlock Payroll to see cost"}
+          sub={ratesVisible ? `Est. labor cost $${laborCostToday.toFixed(0)}` : "Unlock pay rates to see cost"}
           valueColor="#3b5bdb"
         />
         <StatChip
-          label="OT Risk"
+          label="Near 40 Hrs"
           value={String(otRiskCount)}
           unit="staff"
           sub="At or above 35 hrs this week"
@@ -192,7 +192,7 @@ export default function TasksDashboardPage() {
           tagColor={otRiskCount > 0 ? "amber" : "ok"}
         />
         <StatChip
-          label="Clocked In"
+          label="Day Started"
           value={String(clockedIn)}
           sub={`of ${activeEmployees.length} active staff`}
           tag={clockedIn > 0 ? "Active" : "None yet"}
@@ -238,16 +238,16 @@ export default function TasksDashboardPage() {
           className="bg-white border-[1.5px] border-rule rounded-[10px] p-5 hover:border-green-mid hover:-translate-y-0.5 transition-all"
         >
           <div className="text-2xl mb-2">⏱️</div>
-          <div className="font-serif text-lg text-green-dark mb-1">Time Clock</div>
-          <div className="text-xs text-mist">Clock crew in and out</div>
+          <div className="font-serif text-lg text-green-dark mb-1">Start / End Day</div>
+          <div className="text-xs text-mist">Crew starts and ends their day</div>
         </a>
         <a
           href="/tasks/payroll"
           className="bg-white border-[1.5px] border-rule rounded-[10px] p-5 hover:border-green-mid hover:-translate-y-0.5 transition-all col-span-2"
         >
           <div className="text-2xl mb-2">💵</div>
-          <div className="font-serif text-lg text-green-dark mb-1">Payroll</div>
-          <div className="text-xs text-mist">Current week hours and labor cost, computed from real time clock data</div>
+          <div className="font-serif text-lg text-green-dark mb-1">Estimated Hours</div>
+          <div className="text-xs text-mist">This week&apos;s estimated time worked, from start/end day — a guideline for the superintendent to confirm, not payroll</div>
         </a>
       </div>
     </>

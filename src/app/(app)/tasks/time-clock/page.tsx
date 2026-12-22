@@ -123,10 +123,10 @@ export default function TimeClockPage() {
   return (
     <>
       <div>
-        <div className="font-mono text-[10px] uppercase tracking-widest text-green-forest mb-1">Time Clock</div>
-        <div className="font-serif text-2xl text-green-dark">Crew Clock In / Out</div>
+        <div className="font-mono text-[10px] uppercase tracking-widest text-green-forest mb-1">Start / End Day</div>
+        <div className="font-serif text-2xl text-green-dark">Crew Start &amp; End Day</div>
         <div className="text-[13px] text-mist mt-1">
-          {entries.filter((e) => e.clock_out === null).length} of {employees.length} clocked in
+          {entries.filter((e) => e.clock_out === null).length} of {employees.length} have started their day
         </div>
       </div>
 
@@ -184,11 +184,11 @@ export default function TimeClockPage() {
                     <td className="px-5 py-2.5 text-right">
                       {active ? (
                         <button onClick={() => handleClockOut(active.id)} className="px-3 py-1.5 bg-red/10 text-red text-xs font-semibold rounded-lg hover:bg-red/20 transition-colors">
-                          Clock Out
+                          End Day
                         </button>
                       ) : (
                         <button onClick={() => handleClockIn(emp.id)} className="px-3 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors">
-                          Clock In
+                          Start Day
                         </button>
                       )}
                     </td>
@@ -211,8 +211,8 @@ export default function TimeClockPage() {
             <thead>
               <tr className="text-[10px] font-mono uppercase tracking-wider text-mist border-b border-rule">
                 <th className="text-left px-5 py-2.5 font-medium">Employee</th>
-                <th className="text-left px-3 py-2.5 font-medium">Clock In</th>
-                <th className="text-left px-3 py-2.5 font-medium">Clock Out</th>
+                <th className="text-left px-3 py-2.5 font-medium">Day Started</th>
+                <th className="text-left px-3 py-2.5 font-medium">Day Ended</th>
                 <th className="text-left px-3 py-2.5 font-medium">Duration</th>
               </tr>
             </thead>

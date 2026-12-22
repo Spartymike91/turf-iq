@@ -102,12 +102,15 @@ function PayrollPageInner() {
   return (
     <>
       <div>
-        <div className="font-mono text-[10px] uppercase tracking-widest text-green-forest mb-1">Payroll</div>
-        <div className="font-serif text-2xl text-green-dark">Current Week Labor Cost</div>
+        <div className="font-mono text-[10px] uppercase tracking-widest text-green-forest mb-1">Estimated Hours</div>
+        <div className="font-serif text-2xl text-green-dark">Estimated Time Worked — This Week</div>
         <div className="text-[13px] text-mist mt-1">
           {weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} –{" "}
           {weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {weekHours.toFixed(1)} hrs ·{" "}
-          <span className="font-semibold text-green-dark">${weekTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> total
+          <span className="font-semibold text-green-dark">${weekTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> estimated
+        </div>
+        <div className="mt-2 text-[12px] text-ink bg-amber/10 border border-amber/30 rounded-lg px-3 py-2 max-w-[640px]">
+          Guideline only — not payroll. Hours come from crew Start Day / End Day and must be confirmed by the superintendent before they are used for pay.
         </div>
       </div>
 
@@ -125,10 +128,10 @@ function PayrollPageInner() {
               <tr className="text-[10px] font-mono uppercase tracking-wider text-mist border-b border-rule">
                 <th className="text-left px-5 py-2.5 font-medium">Employee</th>
                 <th className="text-left px-3 py-2.5 font-medium">Regular Hrs</th>
-                <th className="text-left px-3 py-2.5 font-medium">OT Hrs</th>
-                <th className="text-left px-3 py-2.5 font-medium">Regular Pay</th>
-                <th className="text-left px-3 py-2.5 font-medium">OT Pay</th>
-                <th className="text-left px-3 py-2.5 font-medium">Total</th>
+                <th className="text-left px-3 py-2.5 font-medium">Over-40 Hrs</th>
+                <th className="text-left px-3 py-2.5 font-medium">Est. Regular Cost</th>
+                <th className="text-left px-3 py-2.5 font-medium">Est. Over-40 Cost</th>
+                <th className="text-left px-3 py-2.5 font-medium">Est. Total</th>
               </tr>
             </thead>
             <tbody>

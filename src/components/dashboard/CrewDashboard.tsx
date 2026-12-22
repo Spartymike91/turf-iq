@@ -221,9 +221,9 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
         {myEmployeeId ? (
           <>
             <div className="flex-1 min-w-[160px]">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-mist">Time clock</div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-mist">My day</div>
               <div className={`text-lg font-semibold ${openEntry ? "text-green-dark" : "text-ink"}`}>
-                {openEntry ? `Clocked in since ${clockTime(openEntry.clock_in)}` : "Not clocked in"}
+                {openEntry ? `Day started at ${clockTime(openEntry.clock_in)}` : "Day not started"}
               </div>
             </div>
             <div className="flex gap-2">
@@ -232,21 +232,21 @@ export default function CrewDashboard({ courseId, courseName }: { courseId: stri
                 disabled={clockBusy || !!openEntry}
                 className="px-5 py-3 bg-green-mid text-white text-sm font-semibold rounded-lg hover:bg-green-dark transition-colors disabled:opacity-40"
               >
-                Clock in
+                Start Day
               </button>
               <button
                 onClick={() => clock("clock_out")}
                 disabled={clockBusy || !openEntry}
                 className="px-5 py-3 border-[1.5px] border-rule text-ink text-sm font-semibold rounded-lg hover:border-green-mid transition-colors disabled:opacity-40"
               >
-                Clock out
+                End Day
               </button>
             </div>
             {clockError && <div className="w-full text-xs text-red">{clockError}</div>}
           </>
         ) : (
           <div className="text-xs text-mist">
-            Your login isn&apos;t linked to an employee record yet, so the time clock isn&apos;t available. Ask your manager to link it.
+            Your login isn&apos;t linked to an employee record yet, so Start Day / End Day isn&apos;t available. Ask your manager to link it.
           </div>
         )}
       </div>

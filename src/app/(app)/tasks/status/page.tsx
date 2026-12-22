@@ -616,11 +616,11 @@ export default function TaskStatusPage() {
       {myEmployeeId && (
         <div className="bg-white border-[1.5px] border-rule rounded-[10px] p-4 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[160px]">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-mist">Time clock</div>
+            <div className="text-[10px] font-mono uppercase tracking-wider text-mist">My day</div>
             <div className={`text-lg font-semibold ${myOpenEntry ? "text-green-dark" : "text-ink"}`}>
               {myOpenEntry
-                ? `🟢 Clocked in since ${new Date(myOpenEntry.clock_in).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
-                : "Not clocked in"}
+                ? `🟢 Day started at ${new Date(myOpenEntry.clock_in).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
+                : "Day not started"}
             </div>
           </div>
           <div className="flex gap-2">
@@ -629,14 +629,14 @@ export default function TaskStatusPage() {
               disabled={clockLoading || !!myOpenEntry}
               className="px-5 py-3 bg-green-mid text-white text-sm font-semibold rounded-lg hover:bg-green-dark transition-colors disabled:opacity-40"
             >
-              Clock in
+              Start Day
             </button>
             <button
               onClick={() => handleClock("clock_out")}
               disabled={clockLoading || !myOpenEntry}
               className="px-5 py-3 border-[1.5px] border-rule text-ink text-sm font-semibold rounded-lg hover:border-green-mid transition-colors disabled:opacity-40"
             >
-              Clock out
+              End Day
             </button>
           </div>
           {clockError && <div className="w-full text-xs text-red">{clockError}</div>}

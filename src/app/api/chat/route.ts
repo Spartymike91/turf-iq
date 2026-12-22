@@ -285,13 +285,13 @@ ${issues.length > 0 ? issues.map((i) => `- ${i}`).join("\n") : "- No overdue or 
     const lines = [
       `TASKS & LABOR OPS (today, ${today}):`,
       `- Tasks: ${complete} of ${(tasksToday ?? []).length} complete today`,
-      `- Clocked in right now: ${clockedInNow} of ${(allEmployees ?? []).filter((e) => e.is_active).length} active staff`,
+      `- Started their day (on site) right now: ${clockedInNow} of ${(allEmployees ?? []).filter((e) => e.is_active).length} active staff`,
     ];
     if (task1sOpen.length > 0) {
       lines.push(`- Task 1 (do-first) open tasks: ${task1sOpen.map((t) => t.name).join(", ")}`);
     }
     if (otRisk.length > 0) {
-      lines.push(`- OT risk this week (≥35h): ${otRisk.map((p) => `${p.name} (${(p.regularHours + p.otHours).toFixed(1)}h)`).join(", ")}`);
+      lines.push(`- Approaching 40 estimated hours this week (≥35h): ${otRisk.map((p) => `${p.name} (${(p.regularHours + p.otHours).toFixed(1)}h)`).join(", ")}`);
     }
     sections.push(lines.join("\n"));
   }

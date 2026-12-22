@@ -9,8 +9,8 @@ const modules = [
   { icon: "🔧", name: "Equipment Management", desc: "Fleet inventory, service interval tracking, repair cost history, fuel usage, and 5-year replacement planning.", tags: ["Service Alerts", "Hour Tracking", "Replacement Planning"], tier: 2 },
   { icon: "📊", name: "Budget & Reporting", desc: "Budget vs. actual by category, monthly trends, cost per acre, cost per round, and full-year forecast — PIN-protected for whoever you choose.", tags: ["Budget vs Actual", "Cost/Acre", "PIN-Protected"], tier: 2 },
   { icon: "📦", name: "Product Inventory", desc: "Chemical and fertilizer product catalog with stock levels, reorder alerts, and unit costs — know what's on the shelf before you spray.", tags: ["Stock Levels", "Reorder Alerts", "Product Catalog"], tier: 2 },
-  { icon: "👷", name: "Labor & Staffing", desc: "Weekly crew scheduling, hour logging, overtime tracking, certification management, and seasonal headcount projections. Pay data is PIN-protected.", tags: ["Schedule Grid", "OT Alerts", "PIN-Protected"], tier: 3 },
-  { icon: "📋", name: "Task Management", desc: "Crew task scheduling with target-time tracking, live status boards, performance-based crew suggestions, kiosk time clock, and automatic weekly payroll calculations.", tags: ["Scheduler", "Time Targets", "Time Clock"], tier: 3 },
+  { icon: "👷", name: "Labor & Staffing", desc: "Weekly crew scheduling, estimated hours tracking, certification management, and seasonal headcount projections. Pay data is PIN-protected.", tags: ["Schedule Grid", "40-Hour Alerts", "PIN-Protected"], tier: 3 },
+  { icon: "📋", name: "Task Management", desc: "Crew task scheduling with target-time tracking, live status boards, performance-based crew suggestions, start/end-day time tracking, and weekly estimated hours for the superintendent to confirm.", tags: ["Scheduler", "Time Targets", "Day Tracking"], tier: 3 },
   { icon: "👥", name: "Team & Roles", desc: "Invite your crew with role-based permissions — owner, superintendent, assistant, crew lead, and crew.", tags: ["Invites", "Roles", "Permissions"], tier: 2 },
   { icon: "💬", name: "Team Chat", desc: "A shared channel plus direct messages for the whole crew, with push notifications so nobody has to keep the app open.", tags: ["Group + DMs", "Push Notifications"], tier: 3 },
   { icon: "🗺", name: "Course Map", desc: "A satellite view of the course where managers drop pins with notes — irrigation issues, turf problems, maintenance — the whole crew can see.", tags: ["Satellite View", "Pinned Notes"], tier: 3 },
@@ -67,7 +67,7 @@ const tiers = [
       "Budget & Reporting",
       "Product Inventory",
       "Labor & Staffing",
-      "Task Management & Payroll",
+      "Task Management & Time Tracking",
       "Team & Roles",
       "Team Chat",
       "Course Map",
@@ -222,7 +222,7 @@ export default function LandingPage() {
         </div>
         <div className="text-[15px] text-mist leading-relaxed max-w-[600px] mb-10">
           Three plans, built around how golf course maintenance teams actually
-          scale — from a solo superintendent to a full crew with payroll.
+          scale — from a solo superintendent to a full crew with time tracking.
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {tiers.map((t) => (

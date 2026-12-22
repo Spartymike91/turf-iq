@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   if (action === "clock_in") {
     if (openEntry) {
-      return NextResponse.json({ error: "Already clocked in." }, { status: 409 });
+      return NextResponse.json({ error: "Day already started." }, { status: 409 });
     }
     const { data: entry, error: insertError } = await adminClient
       .from("time_entries")
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
 
   // action === "clock_out"
   if (!openEntry) {
-    return NextResponse.json({ error: "Not currently clocked in." }, { status: 404 });
+    return NextResponse.json({ error: "No day in progress to end." }, { status: 404 });
   }
   const { data: entry, error: updateError } = await adminClient
     .from("time_entries")

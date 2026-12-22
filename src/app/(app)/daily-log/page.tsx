@@ -388,14 +388,14 @@ export default function DailyLogPage() {
 
       <Section title="Crew" count={crew.length}>
         {crew.length === 0 ? (
-          <Empty text="No one clocked in this day." />
+          <Empty text="No one started a day on this date." />
         ) : (
           <table className="w-full text-sm">
             <tbody>
               {crew.map((c, i) => (
                 <tr key={i} className="border-b border-rule/60 last:border-0 break-inside-avoid">
                   <td className="py-1.5 font-medium">{c.name}</td>
-                  <td className="py-1.5 text-mist">{time(c.inAt)} – {c.outAt ? time(c.outAt) : "still clocked in"}</td>
+                  <td className="py-1.5 text-mist">{time(c.inAt)} – {c.outAt ? time(c.outAt) : "day not ended"}</td>
                   <td className="py-1.5 text-right font-mono text-xs">{c.hours != null ? `${c.hours.toFixed(1)} h` : ""}</td>
                 </tr>
               ))}
