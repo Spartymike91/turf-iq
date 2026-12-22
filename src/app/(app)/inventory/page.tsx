@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import StatChip from "@/components/ui/StatChip";
 import AlertBanner from "@/components/ui/AlertBanner";
+import SectionToggle from "@/components/ui/SectionToggle";
 import CurrencyInput from "@/components/ui/CurrencyInput";
 import { PRODUCT_CATEGORIES, CATEGORY_LABEL, type ProductCategory } from "@/lib/pestCategorization";
 
@@ -46,6 +47,9 @@ export default function InventoryPage() {
   const [saving, setSaving] = useState(false);
 
   const [showAdd, setShowAdd] = useState(false);
+  // Starts folded like the other long lists; the low-stock alert above still
+  // names anything that needs reordering.
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [addForm, setAddForm] = useState(emptyForm);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -271,10 +275,18 @@ export default function InventoryPage() {
       </div>
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Product Directory</div>
+        <div className={`flex items-center justify-between px-5 py-4 ${directoryOpen || showAdd ? "border-b-[1.5px] border-rule" : ""}`}>
+          <SectionToggle
+            title="Product Directory"
+            count={`${products.length} ${products.length === 1 ? "product" : "products"}`}
+            open={directoryOpen}
+            onToggle={() => setDirectoryOpen((v) => !v)}
+          />
           <button
-            onClick={() => setShowAdd((v) => !v)}
+            onClick={() => {
+              setDirectoryOpen(true);
+              setShowAdd((v) => !v);
+            }}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
           >
             {showAdd ? "Cancel" : "+ Add Product"}
@@ -382,7 +394,7 @@ export default function InventoryPage() {
           </form>
         )}
 
-        {products.length === 0 ? (
+        {!directoryOpen ? null : products.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-4xl mb-3">📦</div>
             <div className="text-sm text-mist">No products yet. Add your first one above.</div>
