@@ -144,8 +144,9 @@ function BudgetPageInner() {
   const [editCategoryForm, setEditCategoryForm] = useState(emptyCategoryForm);
 
   const [showAddExpense, setShowAddExpense] = useState(false);
-  // The expense log gets long; it starts collapsed so the reports below are
-  // one short scroll away.
+  // The category table and expense log get long; both start collapsed so
+  // the reports below are one short scroll away.
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [expensesOpen, setExpensesOpen] = useState(false);
   const [addExpenseForm, setAddExpenseForm] = useState(emptyExpenseForm);
 
@@ -497,10 +498,30 @@ function BudgetPageInner() {
       </div>
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Budget by Category</div>
+        <div className={`flex items-center justify-between px-5 py-4 ${categoriesOpen || showAddCategory ? "border-b-[1.5px] border-rule" : ""}`}>
           <button
-            onClick={() => setShowAddCategory((v) => !v)}
+            type="button"
+            onClick={() => setCategoriesOpen((v) => !v)}
+            aria-expanded={categoriesOpen}
+            className="flex items-center gap-2.5 text-left group"
+          >
+            <span
+              aria-hidden="true"
+              className="w-6 h-6 flex items-center justify-center rounded-md border-[1.5px] border-rule text-green-dark font-mono text-sm leading-none group-hover:border-green-mid"
+            >
+              {categoriesOpen ? "\u2212" : "+"}
+            </span>
+            <span className="font-serif text-lg text-green-dark">Budget by Category</span>
+            <span className="text-xs text-mist">
+              {categories.length} {categories.length === 1 ? "category" : "categories"}
+              {categoriesOpen ? "" : " \u00b7 click to show"}
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              setCategoriesOpen(true);
+              setShowAddCategory((v) => !v);
+            }}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
           >
             {showAddCategory ? "Cancel" : "+ Add Category"}
@@ -549,7 +570,7 @@ function BudgetPageInner() {
 
         {error && <div className="px-5 py-2 text-xs text-red bg-red/5">{error}</div>}
 
-        {categories.length === 0 ? (
+        {!categoriesOpen ? null : categories.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-4xl mb-3">📊</div>
             <div className="text-sm text-mist">
