@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { localDateStr } from "@/lib/localDate";
+import SectionToggle from "@/components/ui/SectionToggle";
 
 interface Repair {
   id: string;
@@ -53,6 +54,7 @@ export default function RepairsSection({ courseId, equipment, employees }: Props
   const [repairs, setRepairs] = useState<Repair[]>([]);
   const [tasks, setTasks] = useState<RepairTask[]>([]);
   const [showAdd, setShowAdd] = useState(false);
+  const [sectionOpen, setSectionOpen] = useState(true);
   const [description, setDescription] = useState("");
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignForm, setAssignForm] = useState({ employee_id: "", date: "" });
@@ -259,11 +261,24 @@ export default function RepairsSection({ courseId, equipment, employees }: Props
   return (
     <div className="p-5 border-t border-rule">
       <div className="flex items-center justify-between mb-3">
-        <div className="font-serif text-base text-green-dark">Repairs</div>
-        <button onClick={() => setShowAdd((v) => !v)} className={primaryButton}>
+        <SectionToggle
+          small
+          title="Repairs"
+          count={`${open.length} open`}
+          open={sectionOpen}
+          onToggle={() => setSectionOpen((v) => !v)}
+        />
+        <button
+          onClick={() => {
+            setSectionOpen(true);
+            setShowAdd((v) => !v);
+          }}
+          className={primaryButton}
+        >
           {showAdd ? "Cancel" : "+ Add Repair"}
         </button>
       </div>
+      {sectionOpen && (<>
 
       {error && <div className="bg-red/5 border-[1.5px] border-red/40 rounded-lg px-3 py-2 text-xs text-red mb-3">{error}</div>}
 
@@ -402,6 +417,7 @@ export default function RepairsSection({ courseId, equipment, employees }: Props
           </table>
         </div>
       )}
+      </>)}
     </div>
   );
 }

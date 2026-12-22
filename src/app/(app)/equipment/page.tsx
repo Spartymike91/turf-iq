@@ -5,6 +5,7 @@ import RepairsSection from "@/components/equipment/RepairsSection";
 import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import AlertBanner from "@/components/ui/AlertBanner";
+import SectionToggle from "@/components/ui/SectionToggle";
 import { getDueStatus, getReplacementStatus } from "@/lib/equipmentModels";
 import { localDateStr } from "@/lib/localDate";
 
@@ -75,6 +76,12 @@ export default function EquipmentPage() {
   const [saving, setSaving] = useState(false);
 
   const [showAddEquipment, setShowAddEquipment] = useState(false);
+  // Fleet and the replacement plan start folded so the page is a short
+  // scroll; a picked machine's own sections start open.
+  const [fleetOpen, setFleetOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(true);
+  const [logOpen, setLogOpen] = useState(true);
   const [addEquipmentForm, setAddEquipmentForm] = useState(emptyEquipmentForm);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -526,10 +533,18 @@ export default function EquipmentPage() {
       )}
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Fleet</div>
+        <div className={`flex items-center justify-between px-5 py-4 ${fleetOpen || showAddEquipment ? "border-b-[1.5px] border-rule" : ""}`}>
+          <SectionToggle
+            title="Fleet"
+            count={`${equipmentList.length} ${equipmentList.length === 1 ? "machine" : "machines"}`}
+            open={fleetOpen}
+            onToggle={() => setFleetOpen((v) => !v)}
+          />
           <button
-            onClick={() => setShowAddEquipment((v) => !v)}
+            onClick={() => {
+              setFleetOpen(true);
+              setShowAddEquipment((v) => !v);
+            }}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
           >
             {showAddEquipment ? "Cancel" : "+ Add Equipment"}
@@ -605,7 +620,7 @@ export default function EquipmentPage() {
           </form>
         )}
 
-        {equipmentList.length === 0 ? (
+        {!fleetOpen ? null : equipmentList.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-4xl mb-3">🔧</div>
             <div className="text-sm text-mist">No equipment added yet. Add your first piece above.</div>
@@ -679,12 +694,17 @@ export default function EquipmentPage() {
       </div>
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Fleet Replacement Plan</div>
-          <div className="text-[11px] text-mist mt-0.5">5-year replacement cycle, by purchase date</div>
+        <div className={`px-5 py-4 ${planOpen ? "border-b-[1.5px] border-rule" : ""}`}>
+          <SectionToggle
+            title="Fleet Replacement Plan"
+            count={`${replacementPlan.length} ${replacementPlan.length === 1 ? "machine" : "machines"}`}
+            open={planOpen}
+            onToggle={() => setPlanOpen((v) => !v)}
+          />
+          {planOpen && <div className="text-[11px] text-mist mt-0.5 ml-[34px]">5-year replacement cycle, by purchase date</div>}
         </div>
 
-        {replacementPlan.length === 0 ? (
+        {!planOpen ? null : replacementPlan.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-sm text-mist">No active equipment to plan around yet.</div>
           </div>
@@ -774,7 +794,13 @@ export default function EquipmentPage() {
 
           <div className="p-5">
             <div className="flex items-center justify-between mb-3">
-              <div className="font-serif text-base text-green-dark">Maintenance Schedule</div>
+              <SectionToggle
+                small
+                title="Maintenance Schedule"
+                count={`${selectedItems.length} ${selectedItems.length === 1 ? "item" : "items"}`}
+                open={scheduleOpen}
+                onToggle={() => setScheduleOpen((v) => !v)}
+              />
               <div className="flex gap-2">
                 <button
                   onClick={handleSuggest}
@@ -785,7 +811,10 @@ export default function EquipmentPage() {
                   {suggesting ? "Asking Claude..." : "✨ Suggest with AI"}
                 </button>
                 <button
-                  onClick={() => setShowAddItem((v) => !v)}
+                  onClick={() => {
+                    setScheduleOpen(true);
+                    setShowAddItem((v) => !v);
+                  }}
                   className="px-3 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
                 >
                   {showAddItem ? "Cancel" : "+ Add Manually"}
@@ -793,6 +822,7 @@ export default function EquipmentPage() {
               </div>
             </div>
 
+            {scheduleOpen && (<>
             {draftItems && (
               <div className="border-[1.5px] border-green-bright/40 bg-green-pale/40 rounded-lg p-3 mb-3">
                 <div className="text-[10px] font-bold uppercase tracking-wide text-green-mid mb-2">
@@ -1039,6 +1069,7 @@ export default function EquipmentPage() {
               </table>
               </div>
             )}
+            </>)}
           </div>
 
           <RepairsSection
@@ -1050,15 +1081,25 @@ export default function EquipmentPage() {
 
           <div className="p-5 border-t border-rule">
             <div className="flex items-center justify-between mb-3">
-              <div className="font-serif text-base text-green-dark">Maintenance Log</div>
+              <SectionToggle
+                small
+                title="Maintenance Log"
+                count={`${selectedLogs.length} ${selectedLogs.length === 1 ? "entry" : "entries"}`}
+                open={logOpen}
+                onToggle={() => setLogOpen((v) => !v)}
+              />
               <button
-                onClick={() => setShowAddLog((v) => !v)}
+                onClick={() => {
+                  setLogOpen(true);
+                  setShowAddLog((v) => !v);
+                }}
                 className="px-3 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
               >
                 {showAddLog ? "Cancel" : "+ Log Service"}
               </button>
             </div>
 
+            {logOpen && (<>
             {showAddLog && (
               <form id="log-service-form" onSubmit={handleAddLog} className="flex flex-wrap items-end gap-2 mb-3 bg-chalk p-3 rounded-lg">
                 <input
@@ -1142,6 +1183,7 @@ export default function EquipmentPage() {
               </table>
               </div>
             )}
+            </>)}
           </div>
         </div>
       )}

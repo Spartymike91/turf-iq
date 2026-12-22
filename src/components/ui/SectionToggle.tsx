@@ -7,11 +7,13 @@ export default function SectionToggle({
   count,
   open,
   onToggle,
+  small = false,
 }: {
   title: string;
   count: string;
   open: boolean;
   onToggle: () => void;
+  small?: boolean;
 }) {
   return (
     <button
@@ -26,7 +28,7 @@ export default function SectionToggle({
       >
         {open ? "\u2212" : "+"}
       </span>
-      <span className="font-serif text-lg text-green-dark">{title}</span>
+      <span className={`font-serif text-green-dark ${small ? "text-base" : "text-lg"}`}>{title}</span>
       <span className="text-xs text-mist">
         {count}
         {open ? "" : " \u00b7 click to show"}
