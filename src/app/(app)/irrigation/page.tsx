@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resolveCourseIdClient } from "@/lib/supabase/course-context";
 import StatChip from "@/components/ui/StatChip";
 import AlertBanner from "@/components/ui/AlertBanner";
+import SectionToggle from "@/components/ui/SectionToggle";
 import type { WeatherResult } from "@/lib/weather";
 import { getSelectableFiscalYears } from "@/lib/fiscalYears";
 
@@ -56,6 +57,9 @@ export default function IrrigationPage() {
   const [showAddLog, setShowAddLog] = useState(false);
   const [addLogForm, setAddLogForm] = useState(emptyLogForm);
   const [showAddReading, setShowAddReading] = useState(false);
+  // Both logs get long; they start folded so the page is one short scroll.
+  const [logOpen, setLogOpen] = useState(false);
+  const [readingsOpen, setReadingsOpen] = useState(false);
   const [addReadingForm, setAddReadingForm] = useState(emptyReadingForm);
 
   useEffect(() => {
@@ -395,10 +399,18 @@ export default function IrrigationPage() {
       )}
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Irrigation Log</div>
+        <div className={`flex items-center justify-between px-5 py-4 ${logOpen || showAddLog ? "border-b-[1.5px] border-rule" : ""}`}>
+          <SectionToggle
+            title="Irrigation Log"
+            count={`${logs.length} ${logs.length === 1 ? "cycle" : "cycles"}`}
+            open={logOpen}
+            onToggle={() => setLogOpen((v) => !v)}
+          />
           <button
-            onClick={() => setShowAddLog((v) => !v)}
+            onClick={() => {
+              setLogOpen(true);
+              setShowAddLog((v) => !v);
+            }}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
           >
             {showAddLog ? "Cancel" : "+ Log Cycle"}
@@ -454,7 +466,7 @@ export default function IrrigationPage() {
           </form>
         )}
 
-        {logs.length === 0 ? (
+        {!logOpen ? null : logs.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-4xl mb-3">💧</div>
             <div className="text-sm text-mist">No irrigation cycles logged yet for {fiscalYear}. Add your first one above.</div>
@@ -492,10 +504,18 @@ export default function IrrigationPage() {
       </div>
 
       <div className="bg-white border-[1.5px] border-rule rounded-[10px] overflow-hidden shrink-0">
-        <div className="flex items-center justify-between px-5 py-4 border-b-[1.5px] border-rule">
-          <div className="font-serif text-lg text-green-dark">Soil Moisture Readings</div>
+        <div className={`flex items-center justify-between px-5 py-4 ${readingsOpen || showAddReading ? "border-b-[1.5px] border-rule" : ""}`}>
+          <SectionToggle
+            title="Soil Moisture Readings"
+            count={`${readings.length} ${readings.length === 1 ? "reading" : "readings"}`}
+            open={readingsOpen}
+            onToggle={() => setReadingsOpen((v) => !v)}
+          />
           <button
-            onClick={() => setShowAddReading((v) => !v)}
+            onClick={() => {
+              setReadingsOpen(true);
+              setShowAddReading((v) => !v);
+            }}
             className="px-3.5 py-1.5 bg-green-mid text-white text-xs font-semibold rounded-lg hover:bg-green-dark transition-colors"
           >
             {showAddReading ? "Cancel" : "+ Log Reading"}
@@ -552,7 +572,7 @@ export default function IrrigationPage() {
           </form>
         )}
 
-        {readings.length === 0 ? (
+        {!readingsOpen ? null : readings.length === 0 ? (
           <div className="p-10 text-center">
             <div className="text-sm text-mist">
               No soil moisture readings logged yet. Add readings manually (no sensor integration yet) to track zone moisture.
