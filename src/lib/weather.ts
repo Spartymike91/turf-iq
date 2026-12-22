@@ -236,8 +236,11 @@ function fillCurrentObservation(
     .map((f) => f.properties)
     .filter((p) => p?.timestamp && new Date(p.timestamp).getTime() >= cutoff)
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const latestFresh = !!latest?.timestamp && new Date(latest.timestamp).getTime() >= cutoff;
   const pick = (key: "temperature" | "dewpoint" | "relativeHumidity" | "windSpeed" | "windDirection") =>
-    latest[key]?.value != null ? latest[key] : recent.find((p) => p[key]?.value != null)?.[key] ?? latest[key];
+    latestFresh && latest[key]?.value != null
+      ? latest[key]
+      : recent.find((p) => p[key]?.value != null)?.[key] ?? { value: null };
   return {
     ...latest,
     temperature: pick("temperature"),
@@ -280,13 +283,29 @@ async function fetchNwsWeather(lat: number, lon: number) {
     fetchAllObservations(stationUrl, start),
   ]);
 
+  // The nearest station can go quiet for hours (Oak Ridge, near Conley CC,
+  // skips reports). If it has no temperature in the last 2 hours, take
+  // current conditions from the next-nearest stations instead.
+  let current = fillCurrentObservation(latestObs.properties as NwsObservationProps, rawObsHistory);
+  const backups = (stationsData.features ?? []).slice(1, 4).map((f: { id: string }) => f.id);
+  for (const backupUrl of backups) {
+    if (current.temperature?.value != null) break;
+    try {
+      const backup = await nwsFetch(`${backupUrl}/observations?limit=12`);
+      const props = backup.features?.[0]?.properties as NwsObservationProps | undefined;
+      if (props) current = fillCurrentObservation(props, backup.features);
+    } catch {
+      // a backup station failing just means we try the next one
+    }
+  }
+
   return {
     forecastPeriods: forecastData.properties.periods as NwsForecastPeriod[],
     hourlyForecastPeriods: hourlyForecastData.properties.periods as NwsHourlyForecastPeriod[],
     grid: gridData.properties as {
       quantitativePrecipitation?: { values: Array<{ validTime: string; value: number | null }> };
     },
-    latestObs: fillCurrentObservation(latestObs.properties as NwsObservationProps, rawObsHistory),
+    latestObs: current,
     obsHistory: dedupeToHourly(rawObsHistory) as Array<{ properties: NwsObservationProps }>,
   };
 }
